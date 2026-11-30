@@ -3295,13 +3295,16 @@ static void build_launcher(void)
     launch_add(N_("Énergie"), LV_SYMBOL_BATTERY_FULL, 0x22C55E, SCR_POWER, NULL);
     launch_add(N_("Réglages"), LV_SYMBOL_SETTINGS, 0x8A8F98, SCR_MENU, NULL);
 
-    /* Plein écran, sans titre : la grille occupe toute la dalle et défile
-     * sous les coins arrondis. Au repos (haut ou bas de la liste), les marges
-     * gardent les disques des coins à l'intérieur de l'arrondi visible
-     * (centre de l'arrondi à (VIS_X + VIS_R, VIS_T + VIS_R)). */
-    enum { COLS = 3, PAD_X = 6, GAP = 4, PAD_TOP = 16, PAD_BOT = 44,
-           CELL_W = (BOARD_LCD_W - 2 * PAD_X - (COLS - 1) * GAP) / COLS,
-           CELL_H = 152, DISC = 96 };
+    /* Plein écran, sans titre : 4 colonnes pour voir plus d'apps d'un coup
+     * (14 au lieu de 9), disques de 87 px comme avant. La grille défile sous
+     * les coins arrondis ; au repos (haut ou bas de la liste) les marges
+     * gardent les disques et noms des coins dans l'arrondi visible : rayon
+     * 118 (celui du cadran pub, vérifié sur la montre) moins 6 px de marge,
+     * centre à (VIS_X + 118, VIS_T + 118). PAD_X rentre les colonnes du bord
+     * pour que l'arrondi coûte moins de hauteur en haut. */
+    enum { COLS = 4, PAD_X = 14, PAD_TOP = 44, PAD_BOT = 66, ROW_GAP = 6,
+           CELL_W = (BOARD_LCD_W - 2 * PAD_X) / COLS,
+           CELL_H = 128, DISC = S(58) };
     lv_obj_t *s = s_scr[SCR_LAUNCHER] = mk_screen();
     lv_obj_set_style_pad_all(s, 0, 0);
 
@@ -3312,8 +3315,8 @@ static void build_launcher(void)
     lv_obj_set_style_pad_hor(grid, PAD_X, 0);
     lv_obj_set_style_pad_top(grid, PAD_TOP, 0);
     lv_obj_set_style_pad_bottom(grid, PAD_BOT, 0);
-    lv_obj_set_style_pad_row(grid, GAP, 0);
-    lv_obj_set_style_pad_column(grid, GAP, 0);
+    lv_obj_set_style_pad_row(grid, ROW_GAP, 0);
+    lv_obj_set_style_pad_column(grid, 0, 0);
     lv_obj_set_scroll_dir(grid, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(grid, LV_SCROLLBAR_MODE_OFF);
 
@@ -3339,12 +3342,7 @@ static void build_launcher(void)
         lv_obj_t *ic = mk_label(disc, &font_title, lv_color_hex(0x000000), s_launch[i].icon);
         lv_obj_center(ic);
 
-        /* nom en police de texte (24 px) pour la lisibilité ; un nom trop
-         * long passe en petite police, puis « … » en dernier recours */
-        const char *name = _(s_launch[i].name);
-        lv_point_t sz;
-        lv_text_get_size(&sz, name, &font_text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        lv_obj_t *nm = mk_label(cell, sz.x <= CELL_W - 4 ? &font_text : &font_small, C_FG, name);
+        lv_obj_t *nm = mk_label(cell, &font_small, C_FG, _(s_launch[i].name));
         lv_obj_set_width(nm, CELL_W);
         lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_align(nm, LV_TEXT_ALIGN_CENTER, 0);

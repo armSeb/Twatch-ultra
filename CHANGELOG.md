@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.5.2 — 2026-11-30
+
+- App grid: 4 columns, so 14 apps fit on the first screen instead of 9. Icons are back to
+  their previous size (87 px), names in the small font as before. The corner icons and
+  names no longer overflow into the rounded corners at the top and bottom of the list
+  (margins now follow the 118 px corner radius measured on the watch).
+
 ## Unreleased
 
 - PC tool `tools/tuiles/generer-tuiles.sh` (Linux, Docker): offline map tiles for the Maps
