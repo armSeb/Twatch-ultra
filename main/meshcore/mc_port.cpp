@@ -638,7 +638,8 @@ static void npos_snapshot(void)
     xSemaphoreGive(s_npos_mx);
 }
 
-/* contacts (discussion, salons) et canaux connus, pour les onglets de l'app */
+/* contacts (discussion, salons), répéteurs et canaux connus, pour les
+ * onglets de l'app */
 static void peers_snapshot(void)
 {
     npos_snapshot();
@@ -647,10 +648,13 @@ static void peers_snapshot(void)
     static ChannelDetails ch;
     int n = 0, nc = s_mesh->getNumContacts() + MAX_ANON_CONTACTS;   /* index bruts : réservés en tête */
     for (int i = 0; i < nc && n < MCH_PEERS_MAX; i++) {
-        if (!s_mesh->getContactByIdx(i, c) || (c.type != ADV_TYPE_CHAT && c.type != ADV_TYPE_ROOM)) continue;
+        if (!s_mesh->getContactByIdx(i, c)) continue;
+        bool rep = c.type == ADV_TYPE_REPEATER;
+        if (!rep && c.type != ADV_TYPE_CHAT && c.type != ADV_TYPE_ROOM) continue;
         p[n].pub = false;
         p[n].hops = c.out_path_len == OUT_PATH_UNKNOWN ? MC_HOPS_FLOOD : (uint8_t)(c.out_path_len & 63);
-        p[n].kind = MC_CONV_CONTACT;
+        p[n].kind = rep ? MC_CONV_REPEATER : MC_CONV_CONTACT;
+        p[n].heard = rep ? (c.lastmod ? c.lastmod : c.last_advert_timestamp) : 0;
         memcpy(p[n].peer, c.id.pub_key, MC_PEER_LEN);
         mc_copy_utf8(p[n].name, sizeof p[n].name, c.name, sizeof c.name);
         n++;
@@ -665,6 +669,7 @@ static void peers_snapshot(void)
                    !memcmp(ch.channel.secret + sizeof pub_key, zero, sizeof ch.channel.secret - sizeof pub_key);
         p[n].kind = MC_CONV_CHANNEL;
         p[n].hops = MC_HOPS_NA;
+        p[n].heard = 0;
         channel_peer(ch, p[n].peer);
         mc_copy_utf8(p[n].name, sizeof p[n].name, ch.name, sizeof ch.name);
         n++;

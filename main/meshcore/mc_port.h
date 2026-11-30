@@ -56,7 +56,8 @@ bool      mc_tcp_rx(const uint8_t *buf, size_t len);     /* mc_port.cpp : trame 
 #define MC_TEXT_MAX 160
 #define MC_PEER_LEN 6
 
-enum { MC_CONV_CONTACT = 0, MC_CONV_CHANNEL = 1 };
+enum { MC_CONV_CONTACT = 0, MC_CONV_CHANNEL = 1,
+       MC_CONV_REPEATER = 2 };   /* liste seule : un répéteur n'a pas de messages */
 #define MC_F_READ  0x01           /* lu (montre ou app) */
 #define MC_F_OUT   0x02           /* envoyé par nous (depuis l'app) */
 #define MC_F_APP   0x04           /* récupéré par l'app */
@@ -106,14 +107,14 @@ typedef struct {
     uint8_t  peer[MC_PEER_LEN];
     char     name[MC_NAME_MAX];
     uint16_t unread;
-    uint32_t last_ts;             /* 0 : aucun message dans l'anneau */
+    uint32_t last_ts;             /* 0 : aucun message dans l'anneau ; répéteur : dernière annonce reçue */
     bool     last_out;            /* le dernier message est de nous */
     uint8_t  hops;                /* contact : sauts du chemin, MC_HOPS_FLOOD inconnu, MC_HOPS_NA sans contact */
     char     last[64];            /* aperçu du dernier message */
 } mc_conv_t;
 /* Liste triée : non lus d'abord, puis ordre alphabétique (émojis et
  * ponctuation de tête ignorés, sans casse ni accents). Contacts : chat et
- * salons ; plus ceux de l'historique supprimés depuis. Renvoie le nombre total
+ * salons ; plus ceux de l'historique supprimés depuis. Répéteurs : à part. Renvoie le nombre total
  * (peut dépasser max). La liste des contacts et canaux est recopiée par la
  * tâche mesh après mc_conv_refresh() (rappel mc_set_msg_cb avec NULL). */
 #define MC_HOPS_FLOOD 0xFF
