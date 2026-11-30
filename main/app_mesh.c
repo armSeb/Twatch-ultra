@@ -65,6 +65,8 @@ static char m_query[MC_NAME_MAX];      /* recherche dans l'onglet (vide : tout) 
 
 /* vue */
 static lv_obj_t *v_ant;                 /* onglet Radio : antenne intégrée / externe */
+static lv_obj_t *v_gain;                /* onglet Radio : gain de réception normal / renforcé */
+static bool v_gain_shown;               /* valeur affichée par v_gain */
 static lv_obj_t *v_scr, *v_tabs, *v_list, *v_off, *v_radio, *v_status, *v_diag, *v_sd;
 static lv_timer_t *v_tmr;
 static uint32_t v_ver = UINT32_MAX;     /* version de l'historique affichée */
@@ -1091,6 +1093,23 @@ static void ant_cb(lv_event_t *e)
                _("Externe"), C_BAD, ant_confirm_cb, NULL);
 }
 
+static void gain_show(bool boost)
+{
+    v_gain_shown = boost;
+    if (v_gain) lv_buttonmatrix_set_button_ctrl(v_gain, boost ? 1 : 0, LV_BUTTONMATRIX_CTRL_CHECKED);
+}
+
+static void gain_cb(lv_event_t *e)
+{
+    uint32_t b = lv_buttonmatrix_get_selected_button(v_gain);
+    if (b > 1) return;
+    bool boost = b == 1;
+    if (boost == v_gain_shown) return;
+    if (!mc_set_rx_boost(boost)) { gain_show(v_gain_shown); ui_toast(_("Réglage impossible pour l'instant")); return; }
+    v_gain_shown = boost;
+    ui_toast(boost ? _("Gain de réception renforcé") : _("Gain de réception normal"));
+}
+
 static void tick_cb(lv_timer_t *t)
 {
     if (r_panel) reg_status();
@@ -1159,6 +1178,21 @@ static void create(lv_obj_t *scr)
     lv_buttonmatrix_set_button_ctrl_all(v_ant, UI_SEG_CTRL);
     lv_buttonmatrix_set_one_checked(v_ant, true);
     lv_buttonmatrix_set_button_ctrl(v_ant, settings_get()->lora_ext_ant ? 1 : 0, LV_BUTTONMATRIX_CTRL_CHECKED);
+    /* gain de réception : renforcé par défaut (MeshCore), normal économise ~0,7 mA */
+    ui_label(v_radio, &font_text, C_FG, _("Gain en réception"));
+    static const char *gain_map[3];
+    gain_map[0] = _("Normal");
+    gain_map[1] = _("Renforcé");
+    gain_map[2] = "";
+    v_gain = ui_segmented(v_radio, gain_map, gain_cb);
+    lv_obj_set_size(v_gain, lv_pct(100), S(40));
+    lv_buttonmatrix_set_button_ctrl_all(v_gain, UI_SEG_CTRL);
+    lv_buttonmatrix_set_one_checked(v_gain, true);
+    {
+        mc_status_t gs;
+        mc_get_status(&gs);
+        gain_show(!mc_running() || gs.rx_boost);
+    }
     /* annonces : la montre se fait connaître (flood : relayée par tout le réseau) */
     lv_obj_t *af = ui_button(v_radio, "", C_ACC, advert_cb, (void *)1);
     lv_obj_set_size(af, lv_pct(100), S(44));
@@ -1202,7 +1236,7 @@ static void destroy(void)
     if (c_closing) lv_anim_delete(c_closing, NULL);
     if (r_panel) lv_anim_delete(r_panel, NULL);
     if (r_closing) lv_anim_delete(r_closing, NULL);
-    r_panel = r_list = r_stat = r_closing = v_reg_btn = c_chip = v_ant = NULL;
+    r_panel = r_list = r_stat = r_closing = v_reg_btn = c_chip = v_ant = v_gain = NULL;
     mc_set_msg_cb(NULL);
     compose_forget();
     c_ntrack = 0;
