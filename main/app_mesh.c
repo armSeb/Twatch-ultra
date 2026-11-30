@@ -20,6 +20,10 @@
  * canal « Envoyé », « Relayé ×3 » ou « Aucun relais entendu ». Toucher un
  * message en échec le renvoie. Les essais continuent app fermée (tâche mesh).
  *
+ * Répéteurs : en tête de l'onglet Contacts, « Répéteurs · N › » bascule la
+ * liste sur eux (nom, dernière annonce entendue, chemin) ; ‹ ou le bouton
+ * revient aux contacts.
+ *
  * Régions (mc_region.c) : onglet Radio › Régions (ajouter, retirer,
  * découvrir auprès des répéteurs) ; dans un canal, la pastille en haut à
  * droite choisit la région de ses envois.
@@ -58,6 +62,7 @@ extern const app_t app_mesh;
 
 /* modèle (survit à la vue) */
 static int m_tab;
+static bool m_rep;                      /* onglet Contacts : liste des répéteurs */
 EXT_RAM_BSS_ATTR static mc_conv_t m_conv[ROWS_MAX];
 EXT_RAM_BSS_ATTR static mc_msg_t m_buf[PAGE];
 
@@ -105,6 +110,18 @@ static void fmt_time(uint32_t ts, char *b, size_t n)
     if (tm.tm_yday == tn.tm_yday && tm.tm_year == tn.tm_year) strftime(b, n, "%H:%M", &tm);
     else if (tm.tm_year == tn.tm_year) strftime(b, n, "%d/%m", &tm);
     else strftime(b, n, "%d/%m/%y", &tm);
+}
+
+/* répéteur : dernière annonce entendue, en clair (« il y a 5 min ») */
+static void fmt_ago(uint32_t ts, char *b, size_t n)
+{
+    time_t now = time(NULL);
+    long d = (long)(now - (time_t)ts);
+    if (!ts) snprintf(b, n, "%s", _("Jamais entendu"));
+    else if (d < 60) snprintf(b, n, "%s", _("Entendu à l'instant"));
+    else if (d < 3600) snprintf(b, n, _("Entendu il y a %ld min"), d / 60);
+    else if (d < 86400) snprintf(b, n, _("Entendu il y a %ld h"), d / 3600);
+    else snprintf(b, n, _("Entendu il y a %ld j"), d / 86400);
 }
 
 static void fmt_stamp(uint32_t ts, char *b, size_t n)      /* bulle : jour et heure */
@@ -807,7 +824,7 @@ static void open_conv(const mc_conv_t *cv)
 static void row_cb(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i >= 0 && i < v_nconv && i < ROWS_MAX) open_conv(&m_conv[i]);
+    if (i >= 0 && i < v_nconv && i < ROWS_MAX && m_conv[i].kind != MC_CONV_REPEATER) open_conv(&m_conv[i]);
 }
 
 static void add_row(int i)
@@ -817,15 +834,16 @@ static void add_row(int i)
     lv_obj_remove_style_all(r);
     lv_obj_set_size(r, lv_pct(100), S(48));
     lv_obj_set_style_bg_color(r, C_CARD, 0);
-    lv_obj_set_style_bg_color(r, C_OFF, LV_STATE_PRESSED);
+    bool rep = cv->kind == MC_CONV_REPEATER;
+    if (!rep) lv_obj_set_style_bg_color(r, C_OFF, LV_STATE_PRESSED);   /* répéteur : rien à ouvrir */
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(r, S(10), 0);
     lv_obj_set_style_pad_hor(r, S(8), 0);
     lv_obj_set_style_pad_ver(r, S(4), 0);
-    lv_obj_add_event_cb(r, row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+    if (!rep) lv_obj_add_event_cb(r, row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     ui_bubble(r);
 
-    int right = cv->unread ? S(44) : S(40);
+    int right = rep ? 0 : cv->unread ? S(44) : S(40);
     char name[MC_NAME_MAX + 2];
     snprintf(name, sizeof name, "%s%s", cv->kind == MC_CONV_CHANNEL && cv->name[0] != '#' ? "#" : "", cv->name);
     lv_obj_t *n = ui_label(r, &font_text, C_FG, "");
@@ -835,7 +853,8 @@ static void add_row(int i)
     emoji_label_set_text(n, name);
 
     char prev[80];
-    if (!cv->last_ts) snprintf(prev, sizeof prev, "%s", "");
+    if (rep) fmt_ago(cv->last_ts, prev, sizeof prev);
+    else if (!cv->last_ts) snprintf(prev, sizeof prev, "%s", "");
     else snprintf(prev, sizeof prev, "%s%s", cv->last_out ? _("Moi : ") : "", cv->last);
     for (char *p = prev; *p; p++) if (*p == '\n') *p = ' ';
     lv_obj_t *pv = ui_label(r, &font_small, cv->unread ? C_FG : C_DIM, "");
@@ -844,7 +863,7 @@ static void add_row(int i)
     lv_obj_align(pv, LV_ALIGN_BOTTOM_LEFT, 0, 0);
     emoji_label_set_text(pv, prev);
 
-    if (cv->last_ts) {
+    if (cv->last_ts && !rep) {
         char w[16];
         fmt_time(cv->last_ts, w, sizeof w);
         lv_obj_t *tl = ui_label(r, &font_small, cv->unread ? C_ACC : C_DIM, w);
@@ -864,8 +883,8 @@ static void add_row(int i)
         lv_obj_align(b, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
         badge = b;
     }
-    /* contact : chemin connu, comme l'app iPhone (direct, sauts, flood) */
-    if (cv->kind == MC_CONV_CONTACT && cv->hops != MC_HOPS_NA) {
+    /* contact, répéteur : chemin connu, comme l'app iPhone (direct, sauts, flood) */
+    if (cv->kind != MC_CONV_CHANNEL && cv->hops != MC_HOPS_NA) {
         char hb[24];
         if (cv->hops == MC_HOPS_FLOOD) snprintf(hb, sizeof hb, "%s", _("flood"));
         else if (cv->hops == 0) snprintf(hb, sizeof hb, "%s", _("direct"));
@@ -880,6 +899,7 @@ static void add_row(int i)
 }
 
 static void more_rows_cb(lv_event_t *e);
+static void rep_entry(bool back, int n);
 
 /* ------------------------------------------------------------------ recherche */
 static bool matches(const mc_conv_t *cv, const char *qkey)
@@ -909,7 +929,7 @@ static void search_cb(lv_event_t *e)
         lv_async_call(rebuild_async, NULL);     /* le bouton touché part avec la liste */
         return;
     }
-    compose_open(v_scr, m_tab == TAB_CHANNELS ? _("Canal…") : _("Contact…"),
+    compose_open(v_scr, m_tab == TAB_CHANNELS ? _("Canal…") : m_rep ? _("Répéteur…") : _("Contact…"),
                  0x53524348u, MC_NAME_MAX - 1, COMPOSE_NO_CAPS, search_send, NULL);
 }
 
@@ -977,8 +997,13 @@ static void rebuild(bool force)
 
     int32_t sy = lv_obj_get_scroll_y(v_list);
     lv_obj_clean(v_list);
-    uint8_t kind = m_tab == TAB_CHANNELS ? MC_CONV_CHANNEL : MC_CONV_CONTACT;
+    uint8_t kind = m_tab == TAB_CHANNELS ? MC_CONV_CHANNEL : m_rep ? MC_CONV_REPEATER : MC_CONV_CONTACT;
+    if (m_rep) rep_entry(true, 0);
     search_bar();
+    if (kind == MC_CONV_CONTACT && !m_query[0]) {
+        int nr = mc_conv_list(MC_CONV_REPEATER, m_conv, 0);
+        if (nr) rep_entry(false, nr);
+    }
     int total;
     if (m_query[0]) {                   /* filtre : sur toute la liste */
         char q[MC_NAME_MAX * 2];
@@ -1005,6 +1030,8 @@ static void rebuild(bool force)
     } else if (!total) {
         lv_obj_t *e = ui_label(v_list, &font_small, C_DIM, kind == MC_CONV_CHANNEL ?
                                _("Aucun canal. Ajoute-les depuis l'app MeshCore.") :
+                               kind == MC_CONV_REPEATER ?
+                               _("Aucun répéteur connu. Ils apparaissent quand ils s'annoncent.") :
                                _("Aucun contact pour l'instant. Ils apparaissent quand les nœuds s'annoncent."));
         lv_label_set_long_mode(e, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(e, lv_pct(100));
@@ -1038,12 +1065,58 @@ static void tab_switch_async(void *arg)
     if (m_tab != TAB_RADIO) mc_conv_refresh();
 }
 
+/* bascule Contacts ⇄ Répéteurs dans l'onglet Contacts */
+static void rep_switch_async(void *arg)
+{
+    if (!v_list || c_open) return;
+    bool on = arg != NULL;
+    if (m_rep == on) return;
+    m_rep = on;
+    m_query[0] = 0;
+    v_limit = ROWS_STEP;
+    lv_obj_scroll_to_y(v_list, 0, LV_ANIM_OFF);
+    rebuild(true);
+    slide(v_list, on ? S(60) : -S(60), 0, NULL);
+    mc_conv_refresh();                  /* « entendu il y a » à jour */
+}
+
+static void rep_cb(lv_event_t *e)
+{
+    lv_async_call(rep_switch_async, lv_event_get_user_data(e));
+}
+
+/* back : « ‹ Contacts » en tête de la liste des répéteurs ;
+ * sinon « Répéteurs · N › » en tête des contacts */
+static void rep_entry(bool back, int n)
+{
+    lv_obj_t *b = lv_button_create(v_list);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_size(b, lv_pct(100), S(40));
+    lv_obj_set_style_bg_color(b, back ? C_BG : C_CARD, 0);
+    lv_obj_set_style_bg_color(b, C_OFF, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(b, S(10), 0);
+    lv_obj_set_style_pad_hor(b, S(8), 0);
+    lv_obj_add_event_cb(b, rep_cb, LV_EVENT_CLICKED, back ? NULL : (void *)1);
+    ui_bubble(b);
+    char t[48];
+    if (back) snprintf(t, sizeof t, LV_SYMBOL_LEFT "  %s", _("Contacts"));
+    else snprintf(t, sizeof t, SYM_TOWER "  %s · %d", _("Répéteurs"), n);
+    lv_obj_t *l = ui_label(b, &font_text, back ? C_ACC : C_FG, t);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+    if (!back) {
+        lv_obj_t *ar = ui_label(b, &font_text, C_DIM, LV_SYMBOL_RIGHT);
+        lv_obj_align(ar, LV_ALIGN_RIGHT_MID, 0, 0);
+    }
+}
+
 static void tabs_cb(lv_event_t *e)
 {
     uint32_t t = lv_buttonmatrix_get_selected_button(v_tabs);
     if (t >= TAB_N || (int)t == m_tab) return;
     int dir = (int)t > m_tab ? 1 : -1;
     m_tab = (int)t;
+    m_rep = false;
     m_query[0] = 0;
     lv_async_call(tab_switch_async, (void *)(intptr_t)dir);   /* la barre se redessine hors de son clic */
 }
@@ -1243,6 +1316,7 @@ static void destroy(void)
     v_scr = v_tabs = v_list = v_off = v_radio = v_status = v_diag = v_sd = NULL;
     c_panel = c_list = c_more = c_closing = NULL;
     c_open = false;
+    m_rep = false;
     v_ver = UINT32_MAX;
 }
 
@@ -1268,6 +1342,7 @@ static bool on_back(void)
 {
     if (compose_on_back()) return true;
     if (r_panel) { reg_close(true); return true; }
+    if (!c_open && m_rep) { lv_async_call(rep_switch_async, NULL); return true; }
     if (!c_open) return false;
     close_conv(true);
     return true;

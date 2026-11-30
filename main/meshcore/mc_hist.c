@@ -479,7 +479,8 @@ int mc_conv_list(uint8_t kind, mc_conv_t *out, int max)
         memcpy(w[n].c.peer, s_peers[i].peer, MC_PEER_LEN);
         memcpy(w[n].c.name, s_peers[i].name, MC_NAME_MAX);
         w[n].pub = s_peers[i].pub;
-        w[n].c.hops = kind == MC_CONV_CONTACT ? s_peers[i].hops : MC_HOPS_NA;
+        w[n].c.hops = kind == MC_CONV_CHANNEL ? MC_HOPS_NA : s_peers[i].hops;
+        if (kind == MC_CONV_REPEATER) w[n].c.last_ts = s_peers[i].heard;
         n++;
     }
     for (int i = 0; i < s_n; i++) {          /* du plus récent au plus ancien */
