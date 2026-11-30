@@ -36,7 +36,7 @@ static const char *TAG = "ota";
 #define OTA_SSID          "twatch-ultra-OTA"
 #define VALIDATE_AFTER_US (30LL * 1000000)
 #define IDLE_TIMEOUT_US   (5LL * 60 * 1000000)
-#define MIN_BATT_PCT      30
+#define MIN_BATT_PCT      15
 
 static bool s_pending_verify;
 static bool s_rolled_back;
@@ -152,7 +152,7 @@ static const char PAGE_TAIL[] =
     "net:'transfert interrompu, réessayer',not_esp32:'ce fichier n’est pas un firmware ESP32',"
     "not_twatch:'ce n’est pas un firmware T-Watch Ultra',flash_prep:'impossible de préparer la flash',"
     "flash_write:'erreur d’écriture flash',corrupt:'image corrompue',rejected:'image refusée',"
-    "activate:'impossible d’activer la nouvelle image',battery:'batterie trop faible (30 % mini) : brancher l’USB',busy:'une mise à jour est déjà en cours'},"
+    "activate:'impossible d’activer la nouvelle image',battery:'batterie trop faible (15 % mini) : brancher l’USB',busy:'une mise à jour est déjà en cours'},"
     "en:{w:'WebRX settings →',t:'T-Watch Ultra · update',v:'Installed version:',"
     "h:'Choose the <b>twatch-ultra-app.bin</b> file. The current firmware stays in place until the end: an interruption breaks nothing.',"
     "b:'Send',nf:'Choose the file first.',s:'Sending…',ok:'Done: the watch is restarting ',"
@@ -161,7 +161,7 @@ static const char PAGE_TAIL[] =
     "net:'transfer interrupted, try again',not_esp32:'this file is not an ESP32 firmware',"
     "not_twatch:'this is not a T-Watch Ultra firmware',flash_prep:'could not prepare the flash',"
     "flash_write:'flash write error',corrupt:'corrupted image',rejected:'image rejected',"
-    "activate:'could not activate the new image',battery:'battery too low (30 % min): plug in USB',busy:'an update is already running'}};"
+    "activate:'could not activate the new image',battery:'battery too low (15 % min): plug in USB',busy:'an update is already running'}};"
     "var L=(navigator.language||'en').slice(0,2)=='fr'?'fr':'en';"
     "function $(i){return document.getElementById(i);}"
     "function tr(k){return T[L][k]||k;}"
@@ -880,7 +880,7 @@ static void idle_cb(void *arg)
 const char *ota_start(void)
 {
     if (s_active) return NULL;
-    if (s_page == OTA_PAGE_UPDATE && !power_vbus() && power_percent() < MIN_BATT_PCT) return N_("Batterie trop faible (30 % mini) : brancher l'USB");
+    if (s_page == OTA_PAGE_UPDATE && !power_vbus() && power_percent() < MIN_BATT_PCT) return N_("Batterie trop faible (15 % mini) : brancher l'USB");
     if (!esp_ota_get_next_update_partition(NULL)) return N_("Table de partitions sans OTA : un flash USB est nécessaire");
 
     wifi_mgr_shutdown();                         /* Wi-Fi global et services réseau : arrêtés */

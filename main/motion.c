@@ -8,6 +8,7 @@
 #include "i2c_bus.h"
 #include "axp2101.h"
 #include "settings.h"
+#include "pmode.h"
 #include "wclock.h"
 #include "app_events.h"
 #include "ble.h"
@@ -283,7 +284,7 @@ static bool boot(void)
 void motion_apply(void)
 {
     settings_t *st = settings_get();
-    bool steps = st->step_count, wrist = st->wrist_wake;
+    bool steps = st->step_count, wrist = pmode_wrist_wake();
 
     if (s_steps && !steps) {                   /* on fige le total du jour */
         s_base += sensor_steps();

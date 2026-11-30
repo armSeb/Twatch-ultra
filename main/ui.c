@@ -42,11 +42,12 @@
 #include "emoji.h"
 #include "i18n.h"
 #include "app.h"
+#include "pmode.h"
 
 #define ANIM_MS UI_ANIM_MS
 
 typedef enum {
-    SCR_WATCH, SCR_LIST, SCR_DETAIL, SCR_CALL, SCR_MENU, SCR_POWER, SCR_PAIR, SCR_ABOUT, SCR_MEDIA, SCR_SET_DISP, SCR_SET_ALERT, SCR_SET_MOTION, SCR_SET_BT, SCR_SET_WIFI, SCR_SET_MESH, SCR_SET_SD, SCR_SET_WEB, SCR_OTA,
+    SCR_WATCH, SCR_LIST, SCR_DETAIL, SCR_CALL, SCR_MENU, SCR_POWER, SCR_PAIR, SCR_ABOUT, SCR_MEDIA, SCR_SET_DISP, SCR_SET_ALERT, SCR_SET_MOTION, SCR_SET_BT, SCR_SET_WIFI, SCR_SET_MESH, SCR_SET_SD, SCR_SET_WEB, SCR_SET_PMODE, SCR_OTA,
     SCR_LAUNCHER, SCR_QUICK, SCR_APP, SCR_COUNT
 } scr_id_t;
 
@@ -91,7 +92,11 @@ static const uint8_t GDUR_VALUES[] = { 3, 4, 6 };
 static lv_obj_t *m_slider, *m_sw_vib, *m_sw_bt, *m_bm_tmo, *m_bm_face, *m_bm_lang, *m_toast;
 static void menu_lang_cb(lv_event_t *ev);
 static lv_timer_t *w_clock_t;
-static lv_obj_t *m_sum[11], *m_bt_info, *m_confirm;
+static lv_obj_t *m_sum[12], *m_bt_info, *m_confirm;
+/* modes d'énergie */
+static lv_obj_t *m_bm_pmode, *m_pm_info, *m_sw_nauto, *m_bm_nfrom, *m_bm_nto, *m_sw_nlora, *m_sw_eauto;
+static const uint8_t NFROM_H[] = { 21, 22, 23, 0 };
+static const uint8_t NTO_H[] = { 6, 7, 8, 9 };
 /* Wi-Fi, serveur TCP MeshCore, serveur web */
 static lv_obj_t *m_sw_wifi, *m_wifi_info, *m_wifi_nets, *m_wifi_retry, *m_sw_wlow, *m_sw_wnob;
 static lv_obj_t *m_sw_mtcp, *m_mtcp_info;
@@ -427,7 +432,7 @@ enum { G_NONE = 0, G_MENU, G_MEDIA, G_LAUNCHER, G_QUICK, G_APP };
 static int group_of(scr_id_t id)
 {
     switch (id) {
-    case SCR_MENU: case SCR_SET_DISP: case SCR_SET_ALERT: case SCR_SET_MOTION: case SCR_SET_BT: case SCR_SET_WIFI: case SCR_SET_MESH: case SCR_SET_SD: case SCR_SET_WEB: case SCR_OTA:
+    case SCR_MENU: case SCR_SET_DISP: case SCR_SET_ALERT: case SCR_SET_MOTION: case SCR_SET_BT: case SCR_SET_WIFI: case SCR_SET_MESH: case SCR_SET_SD: case SCR_SET_WEB: case SCR_SET_PMODE: case SCR_OTA:
         return G_MENU;
     case SCR_MEDIA:    return G_MEDIA;
     case SCR_LAUNCHER: return G_LAUNCHER;
@@ -1811,6 +1816,72 @@ static void menu_bt_refresh(void)
 }
 
 /* résumés de l'accueil des réglages */
+/* ---- modes d'énergie ---- */
+static const char *pmode_name(pmode_t m)
+{
+    return m == PMODE_NIGHT ? _("Nuit") : m == PMODE_ECO ? _("Économie") : _("Normal");
+}
+
+static const char *pmode_desc(pmode_t m)
+{
+    return m == PMODE_NIGHT ? _("Bluetooth et lever du poignet coupés, écran à 40 % au plus.")
+         : m == PMODE_ECO   ? _("Écran à 40 % au plus, double tap coupé. Wi-Fi et GPS coupés en entrant.")
+                            : _("Tout fonctionne normalement.");
+}
+
+static void pmode_info_text(char *b, size_t n)
+{
+    pmode_t m = pmode_get();
+    snprintf(b, n, "%s%s\n%s", pmode_name(m), pmode_is_auto() ? _(" (automatique)") : "", pmode_desc(m));
+}
+
+static void menu_pmode_refresh(void)
+{
+    if (!m_bm_pmode) return;
+    const settings_t *st = settings_get();
+    lv_buttonmatrix_set_button_ctrl(m_bm_pmode, st->pmode <= 2 ? st->pmode : 0, LV_BUTTONMATRIX_CTRL_CHECKED);
+    char b[200];
+    pmode_info_text(b, sizeof b);
+    lv_label_set_text(m_pm_info, b);
+    lv_obj_set_state(m_sw_nauto, LV_STATE_CHECKED, st->night_auto);
+    lv_obj_set_state(m_sw_nlora, LV_STATE_CHECKED, st->night_lora);
+    lv_obj_set_state(m_sw_eauto, LV_STATE_CHECKED, st->eco_auto);
+    lv_buttonmatrix_clear_button_ctrl_all(m_bm_nfrom, LV_BUTTONMATRIX_CTRL_CHECKED);
+    lv_buttonmatrix_clear_button_ctrl_all(m_bm_nto, LV_BUTTONMATRIX_CTRL_CHECKED);
+    for (int i = 0; i < 4; i++) {
+        if (NFROM_H[i] == st->night_from) lv_buttonmatrix_set_button_ctrl(m_bm_nfrom, i, LV_BUTTONMATRIX_CTRL_CHECKED);
+        if (NTO_H[i] == st->night_to) lv_buttonmatrix_set_button_ctrl(m_bm_nto, i, LV_BUTTONMATRIX_CTRL_CHECKED);
+    }
+}
+
+static void menu_pmode_cb(lv_event_t *ev)
+{
+    uint32_t i = lv_buttonmatrix_get_selected_button(m_bm_pmode);
+    if (i > 2) return;
+    pmode_set((pmode_t)i);
+    menu_pmode_refresh();
+    watch_refresh_status();
+}
+
+static void menu_pmode_opt_cb(lv_event_t *ev)
+{
+    settings_t *st = settings_get();
+    lv_obj_t *t = lv_event_get_target(ev);
+    if (t == m_bm_nfrom || t == m_bm_nto) {
+        uint32_t i = lv_buttonmatrix_get_selected_button(t);
+        if (i > 3) return;
+        if (t == m_bm_nfrom) st->night_from = NFROM_H[i];
+        else st->night_to = NTO_H[i];
+    } else {
+        st->night_auto = lv_obj_has_state(m_sw_nauto, LV_STATE_CHECKED);
+        st->night_lora = lv_obj_has_state(m_sw_nlora, LV_STATE_CHECKED);
+        st->eco_auto = lv_obj_has_state(m_sw_eauto, LV_STATE_CHECKED);
+    }
+    settings_save();
+    pmode_settings_changed();
+    menu_pmode_refresh();
+}
+
 static void menu_refresh_summaries(void)
 {
     settings_t *st = settings_get();
@@ -1835,6 +1906,9 @@ static void menu_refresh_summaries(void)
     if (t.avg_ma > 0.1f) snprintf(b, sizeof(b), _("%d %% · moyenne %.1f mA"), t.percent, t.avg_ma);
     else snprintf(b, sizeof(b), "%d %%%s", t.percent, t.charging ? _(" · en charge") : "");
     lv_label_set_text(m_sum[3], b);
+
+    snprintf(b, sizeof(b), "%s%s", pmode_name(pmode_get()), pmode_is_auto() ? _(" (automatique)") : "");
+    lv_label_set_text(m_sum[11], b);
 
     snprintf(b, sizeof(b), _("Firmware %s"), esp_app_get_description()->version);
     lv_label_set_text(m_sum[4], b);
@@ -2044,6 +2118,7 @@ static void build_menu(void)
     mk_entry(col, SYM_COMMENTS, _("MeshCore"), SCR_SET_MESH, &m_sum[8]);
     mk_entry(col, LV_SYMBOL_SD_CARD, _("Carte SD"), SCR_SET_SD, &m_sum[9]);
     mk_entry(col, SYM_TV, _("Serveur web"), SCR_SET_WEB, &m_sum[10]);
+    mk_entry(col, LV_SYMBOL_BATTERY_2, _("Modes d'énergie"), SCR_SET_PMODE, &m_sum[11]);
     mk_entry(col, LV_SYMBOL_CHARGE, _("Énergie"), SCR_POWER, &m_sum[3]);
     mk_entry(col, LV_SYMBOL_LIST, _("À propos"), SCR_ABOUT, &m_sum[4]);
     mk_entry(col, LV_SYMBOL_REFRESH, _("Mise à jour"), SCR_OTA, &m_sum[5]);
@@ -2174,6 +2249,30 @@ static void build_menu(void)
                             _("Sans mot de passe (comme le protocole MeshCore) : à n'activer que sur un réseau de confiance."));
     lv_label_set_long_mode(mw, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(mw, lv_pct(100));
+
+    /* ---- modes d'énergie ---- */
+    col = mk_page(SCR_SET_PMODE, _("Modes d'énergie"));
+    static const char *pm_map[4];
+    pm_map[0] = _("Normal"); pm_map[1] = _("Éco"); pm_map[2] = _("Nuit"); pm_map[3] = "";
+    m_bm_pmode = mk_segmented(col, pm_map, menu_pmode_cb);
+    m_pm_info = mk_label(col, &font_text, C_FG, "");
+    lv_label_set_long_mode(m_pm_info, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(m_pm_info, lv_pct(100));
+    m_sw_nauto = mk_switch_row(col, _("Nuit automatique"), _("Montre posée à plat"), menu_pmode_opt_cb);
+    mk_section(col, _("DÉBUT DE LA NUIT"));
+    static const char *const nfrom_map[] = { "21 h", "22 h", "23 h", "0 h", "" };
+    m_bm_nfrom = mk_segmented(col, nfrom_map, menu_pmode_opt_cb);
+    mk_section(col, _("FIN DE LA NUIT"));
+    static const char *const nto_map[] = { "6 h", "7 h", "8 h", "9 h", "" };
+    m_bm_nto = mk_segmented(col, nto_map, menu_pmode_opt_cb);
+    m_sw_nlora = mk_switch_row(col, _("MeshCore la nuit"), _("Garder la radio LoRa"), menu_pmode_opt_cb);
+    m_sw_eauto = mk_switch_row(col, _("Économie auto"), _("Sur batterie, sous 20 %"), menu_pmode_opt_cb);
+    lv_obj_t *pn = mk_label(col, &font_small, C_DIM,
+                            _("La nuit automatique commence quand la montre reste posée à plat 10 minutes, "
+                              "écran éteint. Elle finit à l'heure de fin, ou quand on rallume l'écran montre "
+                              "au poignet. Jamais pendant que l'app MeshCore est connectée."));
+    lv_label_set_long_mode(pn, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(pn, lv_pct(100));
 
     /* ---- serveur web ---- */
     col = mk_page(SCR_SET_WEB, _("Serveur web"));
@@ -2493,6 +2592,7 @@ static void build_ota(void)
 static void menu_sync_from_settings(void)
 {
     settings_t *st = settings_get();
+    menu_pmode_refresh();
     lv_slider_set_value(m_slider, st->brightness, LV_ANIM_OFF);
     lv_obj_set_state(m_sw_vib, LV_STATE_CHECKED, st->vibrate);
     lv_obj_set_state(m_sw_tap, LV_STATE_CHECKED, st->tap_wake);
@@ -3254,6 +3354,7 @@ static lv_obj_t *q_tile[Q_N], *q_wifi_lbl, *q_bt_lbl;
 static lv_obj_t *q_badge, *q_badge_lbl;              /* MeshCore : messages non lus */
 static lv_obj_t *q_batt_ic, *q_batt_lbl;
 static lv_obj_t *q_sheet, *q_sh_opt[3], *q_sh_info;  /* Wi-Fi : coupé / client / point d'accès */
+static lv_obj_t *q_esheet, *q_esh_opt[3], *q_esh_info; /* mode d'énergie */
 static lv_obj_t *q_vol, *q_vol_ic, *q_vol_val, *q_bri_val;
 static int q_badge_n = -1;
 
@@ -3288,6 +3389,7 @@ static const app_t *find_app(const char *name)
 }
 
 static void q_sheet_refresh(void);
+static void q_esheet_refresh(void);
 
 static void q_set_tile(int i, bool on)
 {
@@ -3350,7 +3452,12 @@ static void quick_refresh(void)
                       p > 80 ? LV_SYMBOL_BATTERY_FULL : p > 55 ? LV_SYMBOL_BATTERY_3 :
                       p > 30 ? LV_SYMBOL_BATTERY_2 : p > 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY);
     lv_obj_set_style_text_color(q_batt_ic, chg ? C_OK : p <= 15 ? C_BAD : C_FG, 0);
-    lv_label_set_text_fmt(q_batt_lbl, "%d %%", p);
+    pmode_t pm = pmode_get();
+    if (pm == PMODE_NORMAL) lv_label_set_text_fmt(q_batt_lbl, "%d %%", p);
+    else lv_label_set_text_fmt(q_batt_lbl, "%s %d %%", pm == PMODE_NIGHT ? _("Nuit") : _("Éco"), p);
+    if (pm == PMODE_NIGHT && !chg) lv_label_set_text(q_batt_ic, SYM_MOON);
+    q_set_tile(Q_BATT, pm != PMODE_NORMAL);
+    q_esheet_refresh();
 
     q_sheet_refresh();
     q_set_tile(Q_DND, st->dnd);
@@ -3420,14 +3527,11 @@ static void quick_tile_cb(lv_event_t *ev)
         quick_detach();
         nav_open(SCR_MEDIA, LV_SCR_LOAD_ANIM_MOVE_LEFT);
         return;
-    case Q_BATT:
-        quick_detach();
-        nav_open(SCR_POWER, LV_SCR_LOAD_ANIM_MOVE_LEFT);
-        return;
     case Q_SET:
         quick_detach();
         nav_open(SCR_MENU, LV_SCR_LOAD_ANIM_MOVE_LEFT);
         return;
+    case Q_BATT:                             /* quick_batt_cb */
     case Q_WIFI:                             /* quick_wifi_cb (appui court / long) */
     case Q_MESH:                             /* quick_mesh_cb */
         return;
@@ -3439,12 +3543,18 @@ static void quick_tile_cb(lv_event_t *ev)
  * réglages Wi-Fi. Le choix se fait sur une feuille posée sur le centre de
  * contrôle (trois gros boutons), qui montre aussi l'état et, en point
  * d'accès, le nom et le mot de passe à taper sur le téléphone. */
+/* (ferme aussi la feuille du mode d'énergie : même rôle pour le retour) */
 static void q_sheet_close(void)
 {
     if (q_sheet) lv_obj_add_flag(q_sheet, LV_OBJ_FLAG_HIDDEN);
+    if (q_esheet) lv_obj_add_flag(q_esheet, LV_OBJ_FLAG_HIDDEN);
 }
 
-static bool q_sheet_open(void) { return q_sheet && !lv_obj_has_flag(q_sheet, LV_OBJ_FLAG_HIDDEN); }
+static bool q_sheet_open(void)
+{
+    return (q_sheet && !lv_obj_has_flag(q_sheet, LV_OBJ_FLAG_HIDDEN)) ||
+           (q_esheet && !lv_obj_has_flag(q_esheet, LV_OBJ_FLAG_HIDDEN));
+}
 
 static void q_sheet_refresh(void)
 {
@@ -3536,6 +3646,97 @@ static void q_build_sheet(lv_obj_t *s)
     lv_label_set_long_mode(q_sh_info, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(q_sh_info, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(q_sh_info, S(12), S(190));
+}
+
+/* Batterie : appui court = choix du mode d'énergie (feuille à trois gros
+ * boutons, comme le Wi-Fi), appui long = écran Énergie (mesures). */
+static void q_esheet_refresh(void)
+{
+    if (!q_esheet || lv_obj_has_flag(q_esheet, LV_OBJ_FLAG_HIDDEN)) return;
+    pmode_t cur = pmode_get();
+    for (int i = 0; i < 3; i++)
+        lv_obj_set_style_bg_color(q_esh_opt[i], i == (int)cur ? C_ACC : C_CARD, 0);
+    char b[200];
+    pmode_info_text(b, sizeof b);
+    lv_label_set_text(q_esh_info, strchr(b, '\n') ? strchr(b, '\n') + 1 : b);
+}
+
+static void q_esheet_close(void)
+{
+    if (q_esheet) lv_obj_add_flag(q_esheet, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void q_esheet_pick_cb(lv_event_t *ev)
+{
+    int i = (int)(intptr_t)lv_event_get_user_data(ev);
+    pmode_set((pmode_t)i);
+    toast(pmode_name(pmode_get()));
+    watch_refresh_status();
+    q_esheet_close();
+    quick_refresh();
+}
+
+static void q_esheet_back_cb(lv_event_t *ev) { q_esheet_close(); }
+
+static void q_esheet_set_cb(lv_event_t *ev)
+{
+    q_esheet_close();
+    quick_detach();
+    nav_open(SCR_SET_PMODE, LV_SCR_LOAD_ANIM_MOVE_LEFT);
+}
+
+static void q_build_esheet(lv_obj_t *s)
+{
+    lv_obj_t *o = q_esheet = lv_obj_create(s);
+    lv_obj_set_size(o, UI_W, UI_H);
+    lv_obj_set_pos(o, 0, 0);
+    lv_obj_set_style_bg_color(o, C_BG, 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(o, 0, 0);
+    lv_obj_set_style_radius(o, 0, 0);
+    lv_obj_set_style_pad_all(o, 0, 0);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    bubble(o);
+
+    lv_obj_t *bk = mk_button(o, LV_SYMBOL_LEFT, C_CARD, q_esheet_back_cb, NULL);
+    lv_obj_set_size(bk, S(44), S(30));
+    lv_obj_set_pos(bk, S(12), 0);
+    lv_obj_set_ext_click_area(bk, S(6));
+    lv_obj_t *t = mk_label(o, &font_title, C_FG, _("Énergie"));
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_t *g = mk_button(o, LV_SYMBOL_SETTINGS, C_CARD, q_esheet_set_cb, NULL);
+    lv_obj_set_size(g, S(44), S(30));
+    lv_obj_set_pos(g, S(172), 0);
+    lv_obj_set_ext_click_area(g, S(6));
+
+    static const char *const ic[3] = { LV_SYMBOL_BATTERY_FULL, LV_SYMBOL_BATTERY_2, SYM_MOON };
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *b = q_esh_opt[i] = mk_button(o, with_sym(ic[i], pmode_name((pmode_t)i)), C_CARD,
+                                               q_esheet_pick_cb, (void *)(intptr_t)i);
+        lv_obj_set_size(b, S(216), S(44));
+        lv_obj_set_pos(b, S(12), S(38) + i * S(50));
+        lv_obj_set_style_bg_color(b, C_OFF, LV_STATE_PRESSED);
+        lv_obj_align(lv_obj_get_child(b, 0), LV_ALIGN_LEFT_MID, S(8), 0);
+    }
+    q_esh_info = mk_label(o, &font_text, C_DIM, "");
+    lv_obj_set_width(q_esh_info, S(216));
+    lv_label_set_long_mode(q_esh_info, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(q_esh_info, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(q_esh_info, S(12), S(190));
+}
+
+static void quick_batt_cb(lv_event_t *ev)
+{
+    if (lv_event_get_code(ev) == LV_EVENT_LONG_PRESSED) {
+        quick_detach();
+        nav_open(SCR_POWER, LV_SCR_LOAD_ANIM_MOVE_LEFT);
+        return;
+    }
+    if (!q_esheet) return;
+    lv_obj_remove_flag(q_esheet, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(q_esheet);
+    q_esheet_refresh();
 }
 
 static void quick_wifi_cb(lv_event_t *ev)
@@ -3737,7 +3938,9 @@ static void build_quick(void)
     lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
     q_badge_n = -1;
 
-    q_mk_tile(s, Q_BATT, LV_SYMBOL_BATTERY_FULL, "");
+    lv_obj_t *bt = q_mk_tile(s, Q_BATT, LV_SYMBOL_BATTERY_FULL, "");
+    lv_obj_add_event_cb(bt, quick_batt_cb, LV_EVENT_SHORT_CLICKED, NULL);
+    lv_obj_add_event_cb(bt, quick_batt_cb, LV_EVENT_LONG_PRESSED, NULL);
     q_batt_ic = lv_obj_get_child(q_tile[Q_BATT], 0);
     q_batt_lbl = lv_obj_get_child(q_tile[Q_BATT], 1);
     q_mk_tile(s, Q_SET, LV_SYMBOL_SETTINGS, _("Réglages"));
@@ -3746,6 +3949,7 @@ static void build_quick(void)
     q_bri = q_mk_level(s, QS_BRI, 10, 255, "\xE2\x98\x80", &ic, &q_bri_val);   /* ☀ */
     q_vol = q_mk_level(s, QS_VOL, 0, 100, LV_SYMBOL_VOLUME_MAX, &q_vol_ic, &q_vol_val);
     q_build_sheet(s);
+    q_build_esheet(s);
 
     q_timer = lv_timer_create(q_timer_cb, 2000, NULL);
     lv_timer_pause(q_timer);
@@ -3761,6 +3965,8 @@ static void release_quick(void)
     q_badge = q_badge_lbl = q_batt_ic = q_batt_lbl = NULL;
     q_sheet = q_sh_info = NULL;
     memset(q_sh_opt, 0, sizeof(q_sh_opt));
+    q_esheet = q_esh_info = NULL;
+    memset(q_esh_opt, 0, sizeof(q_esh_opt));
     memset(q_tile, 0, sizeof(q_tile));
 }
 
@@ -3991,7 +4197,7 @@ static void release_menu(void)
 {
     if (!s_scr[SCR_MENU] || is_menu_group(s_cur)) return;
     static const scr_id_t grp[] = { SCR_MENU, SCR_SET_DISP, SCR_SET_ALERT, SCR_SET_MOTION, SCR_SET_BT, SCR_SET_WIFI,
-                                    SCR_SET_MESH, SCR_SET_SD, SCR_SET_WEB, SCR_OTA };
+                                    SCR_SET_MESH, SCR_SET_SD, SCR_SET_WEB, SCR_SET_PMODE, SCR_OTA };
     if (m_sd_timer) { lv_timer_delete(m_sd_timer); m_sd_timer = NULL; }
     if (m_wifi_timer) { lv_timer_delete(m_wifi_timer); m_wifi_timer = NULL; }
     for (size_t i = 0; i < sizeof(grp) / sizeof(grp[0]); i++) {
@@ -4005,6 +4211,7 @@ static void release_menu(void)
     m_sw_wifi = m_wifi_info = m_wifi_nets = m_wifi_retry = m_sw_wlow = m_sw_wnob = NULL;
     m_sw_mtcp = m_mtcp_info = NULL;
     m_sw_web = m_sw_websd = m_web_info = m_web_pw = m_web_modal = NULL;
+    m_bm_pmode = m_pm_info = m_sw_nauto = m_bm_nfrom = m_bm_nto = m_sw_nlora = m_sw_eauto = NULL;
     o_info = o_bar = o_status = o_btn = o_pw = o_prev = o_prev_modal = o_title = NULL;
     memset(m_sum, 0, sizeof(m_sum));
 }
@@ -4231,6 +4438,8 @@ void ui_on_power(void)
 {
     watch_refresh_status();
     if (s_cur == SCR_QUICK) quick_refresh();
+    if (s_cur == SCR_SET_PMODE) menu_pmode_refresh();
+    if (s_cur == SCR_MENU && m_sum[0]) menu_refresh_summaries();
 }
 
 void ui_on_time_changed(void) { watch_update_time(true); }
@@ -4286,7 +4495,7 @@ void ui_apply_settings(const settings_t *n)
     st->web_on = o.web_on;
     st->gps_on = o.gps_on;                              /* gnss_set (app GPS, app MeshCore) */
     if (n->brightness != o.brightness) display_set_brightness(n->brightness);
-    if (n->tap_wake != o.tap_wake) display_tap_enable(n->tap_wake);
+    if (n->tap_wake != o.tap_wake) display_tap_enable(pmode_tap_wake());
     if (n->step_count != o.step_count || n->wrist_wake != o.wrist_wake || n->wrist_sens != o.wrist_sens) motion_apply();
     if (n->volume != o.volume || n->silent != o.silent) sound_set_master(n->volume, n->silent);
     if (n->ble_enabled != o.ble_enabled) { if (n->ble_enabled) ble_start(); else ble_stop(); }

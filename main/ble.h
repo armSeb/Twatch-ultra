@@ -48,6 +48,7 @@ uint8_t   ble_get_battery(void);
 
 /* MeshCore : publie le service compagnon (NUS) pour l'app de l'iPhone */
 void      ble_mc_set_enabled(bool on);  /* thread-safe */
+bool      ble_mc_link_fast(void);       /* lien rapide tenu (appli MeshCore connectée) */
 
 /* usage interne (ancs.c) */
 void      ble_internal_set_state(ble_state_t st);

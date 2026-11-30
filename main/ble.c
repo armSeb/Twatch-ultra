@@ -490,6 +490,8 @@ static void mc_set_fast(bool on)
     }
 }
 
+bool ble_mc_link_fast(void) { return s_mc_fast; }
+
 /* L'iPhone n'a pas (encore) appliqué l'intervalle court (collision avec
  * une autre mise à jour, ou il a rallongé de lui-même) : on redemande. */
 static void co_mc_cb(struct ble_npl_event *ev)
