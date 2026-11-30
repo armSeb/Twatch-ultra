@@ -32,6 +32,7 @@
 #include "crashlog.h"
 #include "axp2101.h"
 #include "esp_timer.h"
+#include "nvs.h"
 #include "esp_system.h"
 #include "esp_heap_caps.h"
 #include "esp_app_desc.h"
@@ -3271,10 +3272,81 @@ typedef struct {
 EXT_RAM_BSS_ATTR static launch_t s_launch[LAUNCH_MAX];
 static int s_launch_n;
 
+/* Usage : les apps les plus lancées passent en tête de la grille. Compteurs
+ * par nom (empreinte FNV-1a du nom non traduit) en RAM, écrits en NVS
+ * seulement à l'extinction de l'écran et s'ils ont changé (1 écriture au plus
+ * par session d'écran). Tous divisés par 2 quand l'un atteint USE_CAP, pour
+ * que les habitudes récentes l'emportent. L'ordre n'est recalculé qu'à la
+ * construction de la grille (après une extinction) : il ne bouge jamais
+ * pendant qu'on la regarde. */
+#define USE_MAX 32
+#define USE_CAP 1000
+typedef struct { uint32_t key; uint16_t n; } use_t;
+EXT_RAM_BSS_ATTR static use_t s_use[USE_MAX];
+static int s_use_n = -1;              /* -1 : pas encore lu */
+static bool s_use_dirty;
+
+static uint32_t use_key(const char *name)
+{
+    uint32_t h = 2166136261u;
+    while (*name) h = (h ^ (uint8_t)*name++) * 16777619u;
+    return h;
+}
+
+static void use_load(void)
+{
+    if (s_use_n >= 0) return;
+    s_use_n = 0;
+    nvs_handle_t h;
+    if (nvs_open("launch", NVS_READONLY, &h) != ESP_OK) return;
+    size_t len = sizeof s_use;
+    if (nvs_get_blob(h, "use", s_use, &len) == ESP_OK && len % sizeof(use_t) == 0)
+        s_use_n = (int)(len / sizeof(use_t));
+    nvs_close(h);
+}
+
+static uint16_t use_count(const char *name)
+{
+    uint32_t k = use_key(name);
+    for (int i = 0; i < s_use_n; i++) if (s_use[i].key == k) return s_use[i].n;
+    return 0;
+}
+
+static void use_bump(const char *name)
+{
+    if (s_use_n < 0) return;
+    uint32_t k = use_key(name);
+    int i = 0;
+    while (i < s_use_n && s_use[i].key != k) i++;
+    if (i == s_use_n) {
+        if (s_use_n < USE_MAX) s_use_n++;
+        else {                         /* plein : on remplace le moins utilisé */
+            i = 0;
+            for (int j = 1; j < s_use_n; j++) if (s_use[j].n < s_use[i].n) i = j;
+        }
+        s_use[i] = (use_t){ k, 0 };
+    }
+    if (++s_use[i].n >= USE_CAP)
+        for (int j = 0; j < s_use_n; j++) s_use[j].n /= 2;
+    s_use_dirty = true;
+}
+
+static void use_save(void)
+{
+    if (!s_use_dirty) return;
+    nvs_handle_t h;
+    if (nvs_open("launch", NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_set_blob(h, "use", s_use, (size_t)s_use_n * sizeof(use_t)) == ESP_OK &&
+        nvs_commit(h) == ESP_OK)
+        s_use_dirty = false;
+    nvs_close(h);
+}
+
 static void launch_cb(lv_event_t *ev)
 {
     int i = (int)(uintptr_t)lv_event_get_user_data(ev);
     if (i < 0 || i >= s_launch_n) return;
+    use_bump(s_launch[i].name);
     if (s_launch[i].app) app_open(s_launch[i].app);
     else nav_open(s_launch[i].scr, LV_SCR_LOAD_ANIM_MOVE_LEFT);
 }
@@ -3295,13 +3367,27 @@ static void build_launcher(void)
     launch_add(N_("Énergie"), LV_SYMBOL_BATTERY_FULL, 0x22C55E, SCR_POWER, NULL);
     launch_add(N_("Réglages"), LV_SYMBOL_SETTINGS, 0x8A8F98, SCR_MENU, NULL);
 
-    /* Plein écran, sans titre : la grille occupe toute la dalle et défile
-     * sous les coins arrondis. Au repos (haut ou bas de la liste), les marges
-     * gardent les disques des coins à l'intérieur de l'arrondi visible
-     * (centre de l'arrondi à (VIS_X + VIS_R, VIS_T + VIS_R)). */
-    enum { COLS = 3, PAD_X = 6, GAP = 4, PAD_TOP = 16, PAD_BOT = 44,
-           CELL_W = (BOARD_LCD_W - 2 * PAD_X - (COLS - 1) * GAP) / COLS,
-           CELL_H = 152, DISC = 96 };
+    /* tri par usage décroissant, stable (à égalité, l'ordre par défaut) */
+    use_load();
+    uint16_t cnt[LAUNCH_MAX];
+    for (int i = 0; i < s_launch_n; i++) cnt[i] = use_count(s_launch[i].name);
+    for (int i = 1; i < s_launch_n; i++) {
+        launch_t l = s_launch[i];
+        uint16_t c = cnt[i];
+        int j = i;
+        for (; j > 0 && cnt[j - 1] < c; j--) { s_launch[j] = s_launch[j - 1]; cnt[j] = cnt[j - 1]; }
+        s_launch[j] = l;
+        cnt[j] = c;
+    }
+
+    /* Plein écran, sans titre : 3 colonnes, disques de 87 px. La grille
+     * défile sous les coins arrondis ; au repos (haut ou bas de la liste) les
+     * marges gardent les disques et noms des coins dans l'arrondi visible :
+     * rayon 118 (celui du cadran pub, vérifié sur la montre) moins 6 px de
+     * marge, centre à (VIS_X + 118, VIS_T + 118). */
+    enum { COLS = 3, PAD_X = 10, PAD_TOP = 26, PAD_BOT = 46, ROW_GAP = 4,
+           CELL_W = (BOARD_LCD_W - 2 * PAD_X) / COLS,
+           CELL_H = 136, DISC = S(58) };
     lv_obj_t *s = s_scr[SCR_LAUNCHER] = mk_screen();
     lv_obj_set_style_pad_all(s, 0, 0);
 
@@ -3312,8 +3398,8 @@ static void build_launcher(void)
     lv_obj_set_style_pad_hor(grid, PAD_X, 0);
     lv_obj_set_style_pad_top(grid, PAD_TOP, 0);
     lv_obj_set_style_pad_bottom(grid, PAD_BOT, 0);
-    lv_obj_set_style_pad_row(grid, GAP, 0);
-    lv_obj_set_style_pad_column(grid, GAP, 0);
+    lv_obj_set_style_pad_row(grid, ROW_GAP, 0);
+    lv_obj_set_style_pad_column(grid, 0, 0);
     lv_obj_set_scroll_dir(grid, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(grid, LV_SCROLLBAR_MODE_OFF);
 
@@ -3339,16 +3425,11 @@ static void build_launcher(void)
         lv_obj_t *ic = mk_label(disc, &font_title, lv_color_hex(0x000000), s_launch[i].icon);
         lv_obj_center(ic);
 
-        /* nom en police de texte (24 px) pour la lisibilité ; un nom trop
-         * long passe en petite police, puis « … » en dernier recours */
-        const char *name = _(s_launch[i].name);
-        lv_point_t sz;
-        lv_text_get_size(&sz, name, &font_text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        lv_obj_t *nm = mk_label(cell, sz.x <= CELL_W - 4 ? &font_text : &font_small, C_FG, name);
+        lv_obj_t *nm = mk_label(cell, &font_small, C_FG, _(s_launch[i].name));
         lv_obj_set_width(nm, CELL_W);
         lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_align(nm, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_align(nm, LV_ALIGN_BOTTOM_MID, 0, -4);
+        lv_obj_align(nm, LV_ALIGN_BOTTOM_MID, 0, -6);
     }
 }
 
@@ -4267,6 +4348,7 @@ void ui_release_idle(void)
     scr_anim_settle();
     if (s_scr[s_cur] && lv_screen_active() != s_scr[s_cur]) lv_screen_load(s_scr[s_cur]);
     for (int g = G_MENU; g <= G_APP; g++) release_group(g);
+    use_save();                          /* compteurs du lanceur, si changés */
 }
 
 /* extinction et réveil : on reste sur l'app ouverte pour la retrouver au
