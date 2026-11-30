@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.4.7 — 2026-11-30
+
+- Fixed a crash at start-up (assert in `xTaskPriorityDisinherit`, reading the MeshCore
+  history): the SD card task and MeshCore could mount their FAT volumes at the same time,
+  and ESP-IDF then gave both the same volume number and the same FatFs lock. FAT mounts
+  and unmounts now happen one at a time.
+
 ## 0.4.6 — 2026-11-27
 
 - No more ghost taps when swiping: a finger that slides (closing the control centre or an

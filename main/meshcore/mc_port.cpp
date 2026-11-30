@@ -24,6 +24,7 @@
 
 extern "C" {
 #include "sx1262.h"
+#include "sdcard.h"
 #include "axp2101.h"
 #include "wclock.h"
 #include "ble.h"
@@ -1246,7 +1247,10 @@ extern "C" esp_err_t mc_start(void)
 {
     if (s_run) return ESP_OK;
     if (!s_mesh) {
-        if (!SPIFFS.begin(true)) return ESP_FAIL;
+        fat_mount_lock();                   /* la tâche sd peut monter la carte en même temps */
+        bool fs_ok = SPIFFS.begin(true);
+        fat_mount_unlock();
+        if (!fs_ok) return ESP_FAIL;
         /* tout ce que MeshCore alloue ici (16 paquets, files, tampon BLE)
          * n'est touché que par les tâches mesh et lora : en PSRAM. Le seuil
          * global (petits blocs en interne) est rétabli juste après. */
