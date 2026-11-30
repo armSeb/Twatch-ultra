@@ -10,6 +10,18 @@ All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
   `tiles.pmtiles` file (PMTiles v3, identical tiles stored once), quick to copy to the SD card;
   optional copy with `--sd`. See docs/fr/tiles.md.
 
+## 0.4.10 — 2026-11-30
+
+- OTA update: the watch shows "Réception… 0 %" as soon as the upload starts, instead of
+  staying unchanged until the first percent arrives.
+
+## 0.4.8 — 2026-11-30
+
+- OTA update: the phone no longer drops off the watch's Wi-Fi when the upload starts. The
+  update slot was erased in one go before the first byte was written (about 3.5 MB, 10-20 s
+  with the flash cache off almost all the time, so Wi-Fi barely ran); it is now erased 64 KB
+  at a time as the image arrives.
+
 ## 0.4.7 — 2026-11-30
 
 - Fixed a crash at start-up (assert in `xTaskPriorityDisinherit`, reading the MeshCore
