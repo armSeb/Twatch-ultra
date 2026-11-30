@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.5.3 — 2026-11-30
+
+- App grid: back to 3 columns (87 px icons, small-font names), keeping the corner-safe margins.
+- The most used apps come first. Launches from the grid are counted and saved when the screen
+  turns off (only if something changed); the order is recomputed only when the grid is rebuilt,
+  so it never moves while you are looking at it. Counts are halved when one reaches 1000, so
+  recent habits win. Ties keep the default order.
+
 ## 0.5.2 — 2026-11-30
 
 - App grid: 4 columns, so 14 apps fit on the first screen instead of 9. Icons are back to
