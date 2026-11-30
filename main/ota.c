@@ -464,6 +464,8 @@ esp_err_t ota_http_update(httpd_req_t *r, bool web)
                 o.h = 0;
                 return fail(r, NULL, OTA_EV_ERR_WRITE, "flash_prep");
             }
+            post_ev(0);                    /* l'écran montre tout de suite que ça commence */
+            last_pct = 0;
             s_last_activity_us = esp_timer_get_time();
             checked = true;
         }
