@@ -27,7 +27,7 @@ public:
 
     void setParams(float freq_mhz, float bw_khz, uint8_t sf, uint8_t cr);
     void setTxPower(int8_t dbm);
-    bool setRxBoostedGainMode(bool on) { boosted = on; return true; }   /* toujours actif */
+    bool setRxBoostedGainMode(bool on) { if (on != boosted) { boosted = on; dirty = true; } return true; }
     bool getRxBoostedGainMode() const { return boosted; }
     uint32_t getPacketsRecv() const;
     uint32_t getPacketsSent() const;
