@@ -67,3 +67,17 @@ void sd_flush_soon(void);       /* demande un vidage rapide (n'importe quelle t�
  * retrait, partage USB). Le fichier n'est utilisé que sous sd_lock(). */
 void sd_add_closer(sd_flush_cb_t cb);
 void sd_flush_wait(int ms);     /* vidage tout de suite, attendu (avant un redémarrage) */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* Montage / démontage FAT (carte SD et partition interne /mc) : l'ESP-IDF
+ * choisit le numéro de volume sans verrou ; deux montages simultanés
+ * (tâche sd et MeshCore au démarrage) prenaient le même volume et son
+ * verrou FatFs, d'où l'assert xTaskPriorityDisinherit. Toujours sous ce
+ * verrou, jamais en tenant un fichier ouvert. */
+void fat_mount_lock(void);
+void fat_mount_unlock(void);
+#ifdef __cplusplus
+}
+#endif
