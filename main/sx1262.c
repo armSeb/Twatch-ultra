@@ -223,7 +223,9 @@ static esp_err_t apply(void)
     uint8_t swr[2] = { (uint8_t)((sw & 0xF0) | 0x04), (uint8_t)(((sw & 0x0F) << 4) | 0x04) };
     reg_write(R_SYNC_WORD, swr, 2);
 
-    reg_write8(R_RX_GAIN, 0x96);                               /* réception à gain renforcé */
+    /* gain de réception : renforcé 0x96, économie 0x94 (fiche §9.6). Rechargé
+     * à chaque configuration, la puce n'est jamais mise en veille entre-temps */
+    reg_write8(R_RX_GAIN, s_cfg.rx_boost ? 0x96 : 0x94);
 
     uint8_t base[2] = { 0, 0 };
     cmd(C_SET_BUF_BASE, base, 2);
@@ -522,9 +524,9 @@ esp_err_t sx_start(const sx_cfg_t *cfg, sx_rx_cb_t cb)
     }
     spi_set_sd_off_runner(sd_off_request);
     spi_sd_try_off();                                           /* la radio marche-t-elle carte SD coupée ? */
-    ESP_LOGI(TAG, "%.3f MHz, BW %.1f kHz, SF%d, CR 4/%d, %d dBm, synchro 0x%02x, préambule %u, antenne %s, "
+    ESP_LOGI(TAG, "%.3f MHz, BW %.1f kHz, SF%d, CR 4/%d, %d dBm, synchro 0x%02x, préambule %u, gain RX %s, antenne %s, "
              "statut 0x%02x, erreurs 0x%04x", s_cfg.freq_hz / 1e6, s_cfg.bw_hz / 1e3, s_cfg.sf, s_cfg.cr,
-             s_cfg.power_dbm, s_cfg.sync_word, s_cfg.preamble, s_ext_ant ? "externe" : "intégrée", st0, er0);
+             s_cfg.power_dbm, s_cfg.sync_word, s_cfg.preamble, s_cfg.rx_boost ? "renforcé" : "normal", s_ext_ant ? "externe" : "intégrée", st0, er0);
     return ESP_OK;
 off:
     xl9555_output(XIO_LORA_RF_SW, false);

@@ -73,7 +73,7 @@ void TWatchRadio::onRx(const uint8_t *buf, size_t len, int16_t rssi, int8_t snr_
     wake_task();
 }
 
-static sx_cfg_t radio_cfg(float freq, float bw, uint8_t sf, uint8_t cr, int8_t dbm)
+static sx_cfg_t radio_cfg(float freq, float bw, uint8_t sf, uint8_t cr, int8_t dbm, bool boost)
 {
     sx_cfg_t c = {};
     c.freq_hz = (uint32_t)(freq * 1e6f + 0.5f);
@@ -81,6 +81,7 @@ static sx_cfg_t radio_cfg(float freq, float bw, uint8_t sf, uint8_t cr, int8_t d
     c.sf = sf;
     c.cr = cr;
     c.power_dbm = dbm;
+    c.rx_boost = boost;
     c.sync_word = 0x12;                                 /* MeshCore : réseau privé */
     c.preamble = sf <= 8 ? 32 : 16;                     /* comme RadioLibWrapper */
     return c;
@@ -94,7 +95,7 @@ void TWatchRadio::start()
 {
     dirty = false;
     sending = false;
-    sx_cfg_t c = radio_cfg(freq, bw, sf, cr, power);
+    sx_cfg_t c = radio_cfg(freq, bw, sf, cr, power, boosted);
     sx_set_antenna(settings_get()->lora_ext_ant);
     if (sx_start(&c, radio_rx_cb) != ESP_OK) ESP_LOGE(TAG, "radio absente");
 }
@@ -113,7 +114,7 @@ void TWatchRadio::apply()
         return;
     }
     dirty = false;
-    sx_cfg_t c = radio_cfg(freq, bw, sf, cr, power);
+    sx_cfg_t c = radio_cfg(freq, bw, sf, cr, power, boosted);
     if (sx_set_config(&c) != ESP_OK) ESP_LOGE(TAG, "reconfiguration radio impossible");
 }
 
@@ -516,6 +517,7 @@ static void update_status(void)
     t.tcp_connected = s_tcp_link;
     t.repeat = p->isRepeatEn();
     t.loc_share = p->advert_loc_policy != ADVERT_LOC_NONE;
+    t.rx_boost = p->rx_boosted_gain != 0;
     t.lat = sensors.node_lat;
     t.lon = sensors.node_lon;
     portENTER_CRITICAL(&s_st_mux);
@@ -681,7 +683,7 @@ static void peers_snapshot(void)
 /* ================================================================== envoi depuis la montre */
 /* Demandes de la tâche app, exécutées par la tâche mesh. Les envois en
  * cours (accusé ou relais attendus) vivent dans s_pend, tâche mesh seule. */
-enum { REQ_TEXT, REQ_RESEND, REQ_ADVERT, REQ_DISCOVER, REQ_LOCPOL };
+enum { REQ_TEXT, REQ_RESEND, REQ_ADVERT, REQ_DISCOVER, REQ_LOCPOL, REQ_RXGAIN };
 typedef struct {
     uint8_t  op, kind;
     uint8_t  peer[MC_PEER_LEN];
@@ -1025,6 +1027,14 @@ static void do_request(const send_req_t &r)
         update_status();
         return;
     }
+    if (r.op == REQ_RXGAIN) {                   /* même préférence que « radio.rxgain » de MeshCore */
+        NodePrefs *np = s_mesh->getNodePrefs();
+        np->rx_boosted_gain = r.flood;
+        radio_driver.setRxBoostedGainMode(r.flood);
+        s_mesh->savePrefs();
+        update_status();
+        return;
+    }
     pend_t *p = pend_alloc();
     if (r.op == REQ_RESEND) {
         if (!mch_get(r.seq, &m) || (m.flags & (MC_F_WATCH | MC_F_FAIL)) != (MC_F_WATCH | MC_F_FAIL)) return;
@@ -1188,6 +1198,15 @@ extern "C" bool mc_set_loc_share(bool on)
     EXT_RAM_BSS_ATTR static send_req_t r;
     memset(&r, 0, sizeof r);
     r.op = REQ_LOCPOL;
+    r.flood = on;
+    return post_req(r);
+}
+
+extern "C" bool mc_set_rx_boost(bool on)
+{
+    EXT_RAM_BSS_ATTR static send_req_t r;
+    memset(&r, 0, sizeof r);
+    r.op = REQ_RXGAIN;
     r.flood = on;
     return post_req(r);
 }

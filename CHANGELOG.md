@@ -2,6 +2,16 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.5.4 — 2026-11-30
+
+- MeshCore, Radio tab: new "Receive gain" setting (Normal / Boosted). Boosted (SX1262 register
+  0x08AC = 0x96) was already always on and stays the default; Normal saves about 0.7 mA while
+  listening. It is MeshCore's own `rx_boosted_gain` preference, so it is saved with the node
+  settings and re-applied every time the radio is (re)configured.
+- Radio check, no change needed: TX power goes up to +22 dBm (SX1262 maximum, high-power PA
+  config 0x04/0x07, current limit 140 mA, 200 µs ramp), no extra cap in the firmware; TCXO
+  1.8 V on DIO3; image calibration 0xD7/0xDB for 863–870 MHz.
+
 ## 0.5.3 — 2026-11-30
 
 - App grid: back to 3 columns (87 px icons, small-font names), keeping the corner-safe margins.

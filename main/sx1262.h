@@ -25,6 +25,7 @@ typedef struct {
     int8_t   power_dbm;    /* −9 … +22 */
     uint8_t  sync_word;    /* 0x12 privé (MeshCore), 0x34 public (LoRaWAN) */
     uint16_t preamble;     /* symboles */
+    bool     rx_boost;     /* réception à gain renforcé (+~0,7 mA, meilleure sensibilité) */
 } sx_cfg_t;
 
 typedef void (*sx_rx_cb_t)(const uint8_t *buf, size_t len, int16_t rssi_dbm, int8_t snr_q4);

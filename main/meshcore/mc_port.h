@@ -146,6 +146,9 @@ bool mc_send_advert(bool flood);          /* annonce de la montre (flood : tout 
  * MeshCore « partager la position ») : GNSS si un fix a moins de 2 min,
  * sinon la dernière position connue */
 bool mc_set_loc_share(bool on);
+/* gain de réception renforcé du SX1262 (préférence MeshCore rx_boosted_gain,
+ * activé par défaut) : meilleure sensibilité contre ~0,7 mA en réception */
+bool mc_set_rx_boost(bool on);
 bool mc_msg_get(uint32_t seq, mc_msg_t *out);   /* message de l'anneau par son numéro */
 
 /* ---- nœuds dont l'annonce donne une position (app Cartes) ----
@@ -171,6 +174,7 @@ typedef struct {
     bool     tcp_connected;
     bool     repeat;              /* relais des paquets des autres (réglage de l'app) */
     bool     loc_share;           /* position dans les annonces (réglage de l'app ou de la montre) */
+    bool     rx_boost;            /* gain de réception renforcé */
     double   lat, lon;            /* position annoncée (GNSS, ou donnée par l'app), 0 inconnue */
 } mc_status_t;
 void mc_get_status(mc_status_t *out);
