@@ -15,6 +15,13 @@ All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 - OTA update: the watch shows "Réception… 0 %" as soon as the upload starts, instead of
   staying unchanged until the first percent arrives.
 
+## 0.4.9 — 2026-11-30
+
+- App grid: no more "Apps" title, the grid now fills the whole screen and scrolls under the
+  rounded corners. Larger icons (96 px) and app names in the regular 24 px text font (a
+  name too long for its cell falls back to the small font). At the top and bottom of the
+  list, the corner icons stay fully inside the visible rounded area.
+
 ## 0.4.8 — 2026-11-30
 
 - OTA update: the phone no longer drops off the watch's Wi-Fi when the upload starts. The

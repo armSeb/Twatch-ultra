@@ -3195,24 +3195,31 @@ static void build_launcher(void)
     launch_add(N_("Énergie"), LV_SYMBOL_BATTERY_FULL, 0x22C55E, SCR_POWER, NULL);
     launch_add(N_("Réglages"), LV_SYMBOL_SETTINGS, 0x8A8F98, SCR_MENU, NULL);
 
+    /* Plein écran, sans titre : la grille occupe toute la dalle et défile
+     * sous les coins arrondis. Au repos (haut ou bas de la liste), les marges
+     * gardent les disques des coins à l'intérieur de l'arrondi visible
+     * (centre de l'arrondi à (VIS_X + VIS_R, VIS_T + VIS_R)). */
+    enum { COLS = 3, PAD_X = 6, GAP = 4, PAD_TOP = 16, PAD_BOT = 44,
+           CELL_W = (BOARD_LCD_W - 2 * PAD_X - (COLS - 1) * GAP) / COLS,
+           CELL_H = 152, DISC = 96 };
     lv_obj_t *s = s_scr[SCR_LAUNCHER] = mk_screen();
-    lv_obj_t *t = mk_label(s, &font_text, C_DIM, _("Apps"));
-    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, S(6));
+    lv_obj_set_style_pad_all(s, 0, 0);
 
     lv_obj_t *grid = mk_container(s);
-    lv_obj_set_size(grid, UI_W, UI_H - S(30));
-    lv_obj_align(grid, LV_ALIGN_TOP_MID, 0, S(30));
+    lv_obj_set_size(grid, BOARD_LCD_W, BOARD_LCD_H);
     lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_pad_hor(grid, S(4), 0);
-    lv_obj_set_style_pad_row(grid, S(4), 0);
-    lv_obj_set_style_pad_column(grid, S(4), 0);
+    lv_obj_set_style_pad_hor(grid, PAD_X, 0);
+    lv_obj_set_style_pad_top(grid, PAD_TOP, 0);
+    lv_obj_set_style_pad_bottom(grid, PAD_BOT, 0);
+    lv_obj_set_style_pad_row(grid, GAP, 0);
+    lv_obj_set_style_pad_column(grid, GAP, 0);
     lv_obj_set_scroll_dir(grid, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(grid, LV_SCROLLBAR_MODE_OFF);
 
     for (int i = 0; i < s_launch_n; i++) {
         lv_obj_t *cell = mk_container(grid);
-        lv_obj_set_size(cell, S(74), S(98));
+        lv_obj_set_size(cell, CELL_W, CELL_H);
         lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_bg_opa(cell, LV_OPA_20, LV_STATE_PRESSED);
@@ -3221,8 +3228,8 @@ static void build_launcher(void)
         lv_obj_add_event_cb(cell, launch_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
 
         lv_obj_t *disc = lv_obj_create(cell);
-        lv_obj_set_size(disc, S(58), S(58));
-        lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, S(6));
+        lv_obj_set_size(disc, DISC, DISC);
+        lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 6);
         lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(disc, 0, 0);
         lv_obj_set_style_bg_color(disc, lv_color_hex(s_launch[i].color), 0);
@@ -3232,8 +3239,16 @@ static void build_launcher(void)
         lv_obj_t *ic = mk_label(disc, &font_title, lv_color_hex(0x000000), s_launch[i].icon);
         lv_obj_center(ic);
 
-        lv_obj_t *nm = mk_label(cell, &font_small, C_FG, _(s_launch[i].name));
-        lv_obj_align(nm, LV_ALIGN_BOTTOM_MID, 0, -S(6));
+        /* nom en police de texte (24 px) pour la lisibilité ; un nom trop
+         * long passe en petite police, puis « … » en dernier recours */
+        const char *name = _(s_launch[i].name);
+        lv_point_t sz;
+        lv_text_get_size(&sz, name, &font_text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_obj_t *nm = mk_label(cell, sz.x <= CELL_W - 4 ? &font_text : &font_small, C_FG, name);
+        lv_obj_set_width(nm, CELL_W);
+        lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_align(nm, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_align(nm, LV_ALIGN_BOTTOM_MID, 0, -4);
     }
 }
 
