@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.4.8 — 2026-11-30
+
+- App grid: no more "Apps" title, the grid now fills the whole screen and scrolls under the
+  rounded corners. Larger icons (96 px) and app names in the regular 24 px text font (a
+  name too long for its cell falls back to the small font). At the top and bottom of the
+  list, the corner icons stay fully inside the visible rounded area.
+
 ## 0.4.6 — 2026-11-27
 
 - No more ghost taps when swiping: a finger that slides (closing the control centre or an
