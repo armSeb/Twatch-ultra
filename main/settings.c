@@ -22,6 +22,11 @@ static settings_t s_set = {
     .wifi_lowbatt = true,
     .mesh_tries = 3,
     .rec_hq = true,
+    .night_auto = true,
+    .night_from = 23,
+    .night_to = 7,
+    .night_lora = true,
+    .eco_auto = true,
 };
 
 void settings_load(void)
@@ -63,6 +68,12 @@ void settings_load(void)
     if (nvs_get_u8(h, "kbl", &u8) == ESP_OK && u8 <= 1) s_set.kb_layout = u8;
     if (nvs_get_u8(h, "gps", &u8) == ESP_OK) s_set.gps_on = u8;
     if (nvs_get_u8(h, "rhq", &u8) == ESP_OK) s_set.rec_hq = u8;
+    if (nvs_get_u8(h, "pmode", &u8) == ESP_OK && u8 <= 2) s_set.pmode = u8;
+    if (nvs_get_u8(h, "nauto", &u8) == ESP_OK) s_set.night_auto = u8;
+    if (nvs_get_u8(h, "nfrom", &u8) == ESP_OK && u8 <= 23) s_set.night_from = u8;
+    if (nvs_get_u8(h, "nto", &u8) == ESP_OK && u8 <= 23) s_set.night_to = u8;
+    if (nvs_get_u8(h, "nlora", &u8) == ESP_OK) s_set.night_lora = u8;
+    if (nvs_get_u8(h, "eauto", &u8) == ESP_OK) s_set.eco_auto = u8;
     nvs_close(h);
     ESP_LOGI(TAG, "lum=%u veille=%us vib=%d bt=%d tz=%+d min", s_set.brightness,
              s_set.screen_timeout_s, s_set.vibrate, s_set.ble_enabled, s_set.tz_offset_min);
@@ -106,6 +117,12 @@ void settings_save(void)
     nvs_set_u8(h, "kbl", s_set.kb_layout);
     nvs_set_u8(h, "gps", s_set.gps_on);
     nvs_set_u8(h, "rhq", s_set.rec_hq);
+    nvs_set_u8(h, "pmode", s_set.pmode);
+    nvs_set_u8(h, "nauto", s_set.night_auto);
+    nvs_set_u8(h, "nfrom", s_set.night_from);
+    nvs_set_u8(h, "nto", s_set.night_to);
+    nvs_set_u8(h, "nlora", s_set.night_lora);
+    nvs_set_u8(h, "eauto", s_set.eco_auto);
     nvs_commit(h);
     nvs_close(h);
 }

@@ -10,6 +10,29 @@ All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
   `tiles.pmtiles` file (PMTiles v3, identical tiles stored once), quick to copy to the SD card;
   optional copy with `--sd`. See docs/fr/tiles.md.
 
+## 0.5.1 — 2026-11-30
+
+- Build of main with the power modes (0.5.0), the full-screen app grid (0.4.9) and the OTA
+  fixes (0.4.8, 0.4.10).
+
+## 0.5.0 — 2026-11-30
+
+- Power modes: Normal, Saver and Night, chosen from the control centre (tap the battery
+  tile; long press opens the Battery screen) or Settings > Power modes.
+  - Saver: screen brightness capped at 40 %, double tap off; Wi-Fi and GPS are turned off
+    when the mode starts (they can be turned back on).
+  - Night: Saver, plus Bluetooth off, wrist raise off, and MeshCore off if "MeshCore at
+    night" is unchecked (on by default).
+- Automatic night: within the night window (23 h to 7 h by default), once the screen has
+  been off for 10 minutes and the watch lies flat and still (checked twice, 5 minutes
+  apart). Never while the MeshCore app is connected. Ends at the end of the window, or when
+  the screen is woken with the watch no longer flat (on the wrist).
+- Automatic saver at 20 % on battery, until charging or back above 25 %. Picking Normal
+  by hand cancels an automatic mode until the next window or charge.
+- Settings are never changed by a mode (except Wi-Fi and GPS turned off on entry): every
+  feature comes back when the mode ends.
+- Updates now allowed down to 15 % battery (was 30 %).
+
 ## 0.4.10 — 2026-11-30
 
 - OTA update: the watch shows "Réception… 0 %" as soon as the upload starts, instead of

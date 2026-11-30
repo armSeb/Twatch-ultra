@@ -15,6 +15,7 @@
 #include "i2c_bus.h"
 #include "xl9555.h"
 #include "settings.h"
+#include "pmode.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
@@ -424,7 +425,7 @@ static void touch_power(bool screen_on)
     if (!s_touch) return;
     if (screen_on) {
         if (s_touch_asleep) touch_reset();
-    } else if (!settings_get()->tap_wake && !s_touch_asleep) {
+    } else if (!pmode_tap_wake() && !s_touch_asleep) {
         cst_cmd(0xD101);                 /* mode commande */
         cst_cmd(0xD105);                 /* veille */
         s_touch_asleep = true;
@@ -547,7 +548,7 @@ int display_tap_poll(void)
             /* sécurité batterie : ligne INT basse en permanence, on n'arme plus
              * jusqu'au prochain allumage de l'écran */
             ESP_LOGW(TAG, "INT tactile bloquée basse : double tap suspendu");
-        } else if (!s_on && settings_get()->tap_wake) {
+        } else if (!s_on && pmode_tap_wake()) {
             tap_arm(true);
         }
     }
@@ -715,7 +716,7 @@ void display_glance_end(void)
 {
     if (!s_on || !s_glance) return;
     s_glance = false;
-    power_backlight(settings_get()->brightness);
+    power_backlight(pmode_brightness(settings_get()->brightness));
     if (!s_turbo) { power_hold_active(true); s_turbo = true; }
     lv_display_trigger_activity(s_disp);
 }
@@ -762,7 +763,7 @@ static void set_on(bool on, bool glance, uint8_t level)
         s_on = false;
         touch_power(false);
         s_glance = s_glance_touch = s_swallow = false;
-        if (settings_get()->tap_wake) tap_arm(true);
+        if (pmode_tap_wake()) tap_arm(true);
         if (s_turbo) { power_hold_active(false); s_turbo = false; }
     }
 }
@@ -782,5 +783,5 @@ void display_perf_tick(void)
 
 void display_set_brightness(uint8_t level)
 {
-    if (s_on && !s_glance) power_backlight(level);
+    if (s_on && !s_glance) power_backlight(pmode_brightness(level));
 }

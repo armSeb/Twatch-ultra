@@ -37,6 +37,12 @@ typedef struct {
     uint8_t kb_layout;        /* clavier complet : 0 AZERTY, 1 QWERTY */
     bool    gps_on;           /* GNSS allumé (gnss.c) ; coupé par défaut */
     bool    rec_hq;           /* magnétophone : 32 kHz (sinon 16 kHz, voix) */
+    uint8_t pmode;            /* mode d'énergie choisi : PMODE_* (pmode.h) */
+    bool    night_auto;       /* nuit automatique (plage, montre posée à plat) */
+    uint8_t night_from;       /* plage de nuit : heure de début 0..23 */
+    uint8_t night_to;         /* … heure de fin 0..23 */
+    bool    night_lora;       /* MeshCore reste allumé la nuit */
+    bool    eco_auto;         /* économie automatique sous 20 % */
 } settings_t;
 
 void        settings_load(void);

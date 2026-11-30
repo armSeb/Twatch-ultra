@@ -18,6 +18,7 @@
 #include "ble.h"
 #include "power.h"
 #include "settings.h"
+#include "pmode.h"
 #include "webrx_cfg.h"
 #include "app_events.h"
 #include "task_psram.h"
@@ -296,7 +297,7 @@ static void ble_resume(void)
 {
     if (!s_ble_pauser) return;
     s_ble_pauser = 0;
-    if (!s_ble_pol && settings_get()->ble_enabled && !ble_running()) ble_start();
+    if (!s_ble_pol && settings_get()->ble_enabled && pmode_ble_allowed() && !ble_running()) ble_start();
 }
 
 void wifi_ble_policy(void)
@@ -308,9 +309,11 @@ void wifi_ble_policy(void)
         s_ble_pol = !ble_running();
     } else if (!want && s_ble_pol) {
         s_ble_pol = false;
-        if (!s_ble_pauser && settings_get()->ble_enabled && !ble_running()) ble_start();
+        if (!s_ble_pauser && settings_get()->ble_enabled && pmode_ble_allowed() && !ble_running()) ble_start();
     }
 }
+
+bool wifi_ble_held(void) { return s_ble_pol || s_ble_pauser; }
 
 void wifi_web_ota(bool on)
 {

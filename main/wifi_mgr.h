@@ -79,6 +79,7 @@ esp_err_t wifi_acquire(uint32_t holder, uint32_t flags);
  * réévalue la règle. Tâche app. */
 void      wifi_ble_policy(void);
 void      wifi_web_ota(bool on);        /* une image arrive par le serveur web */
+bool      wifi_ble_held(void);         /* Bluetooth arrêté par le Wi-Fi (débit, RAM, mise à jour) */
 void      wifi_release(uint32_t holder);
 bool      wifi_held(uint32_t holder);
 /* interrupteur global : retenu dans les réglages ; false = refus (RAM…) */

@@ -40,6 +40,7 @@
 #include "ancs.h"
 #include "notif_store.h"
 #include "motion.h"
+#include "pmode.h"
 #include "wifi_mgr.h"
 #include "netsvc.h"
 #include "ui_kit.h"
@@ -199,6 +200,7 @@ static void wake_to_pending_or_home(void)
 {
     if (!ui_open_pending()) ui_go_home_or_app();   /* dernière notif non vue, sinon cadran (ou app active) */
     screen_wake();
+    pmode_on_wake();                     /* nuit automatique : montre reprise en main ? */
 }
 
 /* lever le poignet : coup d'œil (tamisé, bref, CPU au minimum) ou réveil normal */
@@ -339,6 +341,7 @@ static void app_task(void *arg)
             power_update();
             if (wifi_battery_check(power_percent(), power_vbus())) ui_toast(_("Batterie sous 30 % : Wi-Fi coupé"));
             motion_tick();                /* minuit, sauvegarde des pas */
+            pmode_tick();                 /* nuit / économie automatiques */
             ble_set_battery((uint8_t)power_percent());
             ui_on_power();
         }
@@ -389,6 +392,7 @@ void app_main(void)
     ESP_ERROR_CHECK(err);
     ota_boot_check();
     settings_load();
+    pmode_init();                       /* mode d'énergie (avant capteur, écran, BLE, MeshCore) */
     sound_set_master(settings_get()->volume, settings_get()->silent);
 #if CONFIG_BT_NIMBLE_LOG_LEVEL == 0
     esp_log_level_set("NimBLE", ESP_LOG_DEBUG);   /* build de diagnostic SMP */
@@ -417,14 +421,14 @@ void app_main(void)
     ESP_LOGW(TAG, "DIAGNOSTIC : BLE seul, écran non initialisé");
 #endif
 
-    if (settings_get()->ble_enabled) {
+    if (settings_get()->ble_enabled && pmode_ble_allowed()) {
         ble_start();
     } else {
         ESP_LOGW(TAG, "mode avion : BLE non démarré");
     }
 #if !TW_DIAG_BARE
     gnss_init();                        /* GNSS s'il était allumé */
-    if (settings_get()->meshcore && mc_start() != ESP_OK) ESP_LOGE(TAG, "MeshCore indisponible");
+    if (settings_get()->meshcore && (pmode_get() != PMODE_NIGHT || settings_get()->night_lora) && mc_start() != ESP_OK) ESP_LOGE(TAG, "MeshCore indisponible");
     wifi_mgr_init();                    /* Wi-Fi global s'il était allumé (sauf batterie faible) */
 #endif
     int reopen = boot_app_get();        /* retour dans l'app après ses réglages */
