@@ -46,6 +46,10 @@
 #define SYM_POINTER   "\xEF\x89\x85"   /* U+F245 */
 #define SYM_SILENT    "\xEF\x87\xB6"   /* U+F1F6, cloche barrée : mode silencieux */
 #define SYM_SATELLITE "\xEF\x9E\xBF"   /* U+F7BF */
+#define SYM_MAP       "\xEF\x89\xB9"   /* U+F279, carte : app Cartes */
+#define SYM_PLUS      "\xEF\x81\xA7"   /* U+F067, zoom avant */
+#define SYM_MINUS     "\xEF\x81\xA8"   /* U+F068, zoom arrière */
+#define SYM_LOCATE    "\xEF\x84\xA4"   /* U+F124, flèche de position : recentrer la carte */
 #define SYM_MIC       "\xEF\x84\xB0"   /* U+F130, micro : magnétophone */
 
 #define UI_ANIM_MS 140
@@ -61,6 +65,13 @@ void      ui_toast(const char *text);        /* message bref par-dessus n'import
 int       ui_header(lv_obj_t *scr, const char *title);
 /* choix exclusif (boutons segmentés) ; map terminée par "" ; LV_EVENT_VALUE_CHANGED */
 lv_obj_t *ui_segmented(lv_obj_t *parent, const char *const *map, lv_event_cb_t cb);
+/* contrôles de chaque bouton segmenté, à remettre après lv_buttonmatrix_set_map() */
+#define UI_SEG_CTRL (LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_CLICK_TRIG)
+/* curseur : un geste vertical parti de lui ne change pas sa valeur */
+void      ui_slider_guard(lv_obj_t *slider);
+/* question oui / non par-dessus l'écran courant ; cb(true) si confirmé */
+void      ui_confirm(const char *question, const char *detail, const char *yes, lv_color_t yes_bg,
+                     void (*cb)(bool ok, void *ud), void *ud);
 /* apps Internet (Radio, WebRX) : le Wi-Fi n'est pas allumé tout seul en
  * entrant. ui_wifi_needed() : le Wi-Fi global n'est pas déjà en client.
  * ui_wifi_gate() : panneau opaque sous la barre du haut (top) avec un gros

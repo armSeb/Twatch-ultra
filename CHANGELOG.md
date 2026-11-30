@@ -10,6 +10,150 @@ All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
   `tiles.pmtiles` file (PMTiles v3, identical tiles stored once), quick to copy to the SD card;
   optional copy with `--sd`. See docs/fr/tiles.md.
 
+## 0.4.7 — 2026-11-30
+
+- Fixed a crash at start-up (assert in `xTaskPriorityDisinherit`, reading the MeshCore
+  history): the SD card task and MeshCore could mount their FAT volumes at the same time,
+  and ESP-IDF then gave both the same volume number and the same FatFs lock. FAT mounts
+  and unmounts now happen one at a time.
+
+## 0.4.6 — 2026-11-27
+
+- No more ghost taps when swiping: a finger that slides (closing the control centre or an
+  app, scrolling, a slow drag) no longer clicks, long-presses, flips a switch or picks a
+  segmented button where it passed. A touch that starts while the screen is still sliding
+  in is ignored too.
+- Sliders (control centre brightness and volume, settings, Lecture, radio sheets): a
+  vertical swipe that starts on a slider no longer changes its value. Closing the control
+  centre from the volume bar no longer turns silent mode off.
+- Segmented buttons (MeshCore tabs and antenna, settings, Wi-Fi, Tone) now act when the
+  finger lifts, not when it touches.
+- Switching to the external LoRa antenna (MeshCore app and settings) asks for confirmation
+  first: transmitting with no antenna plugged into the USB-C port can damage the radio.
+
+## 0.4.5 — 2026-11-27
+
+- About 18 KB more internal RAM, all the time: the Wi-Fi driver's code stays in flash instead
+  of IRAM (on the ESP32-S3, IRAM and internal data RAM are the same memory). Wi-Fi
+  throughput is a little lower.
+- Wi-Fi receive buffers capped at 16 (each takes 1.6 KB of internal RAM while in use).
+
+## 0.4.4 — 2026-11-27
+
+- Maps: ➤ centres on the last known position and no longer turns the GPS on (the GPS app
+  updates it).
+- Maps: no more momentum after a drag; the map stops where you let go.
+- Maps: smoother panning. Tiles are copied straight into the screen strip being drawn (one
+  row copy per tile) instead of one LVGL image task per tile and strip; tiles still loading
+  are filled from a cached wider or finer level the same way, without LVGL scaling.
+- Maps: three levels of over-zoom (was two); a missing tile is enlarged from up to 8 wider
+  levels, so zooming past the detailed area shows no hole.
+
+## 0.4.3 — 2026-11-27
+
+- Maps: reads a single **PMTiles** file (`/tiles.pmtiles`, or `*.pmtiles` in `/tiles`): fast
+  to copy, and each tile is found through the index kept in PSRAM with one card read instead
+  of a FAT directory search. The `tiles/z/x/y.png` folder still works (fallback).
+- `tools/tiles2pmtiles.py` packs an existing tile folder into one PMTiles file.
+- FAT fast seek enabled for files read from the SD card.
+- Host test for the PMTiles reader (`host_tests/test_pmtiles.c`, files from the Python
+  `pmtiles` package, leaf directories, run lengths, corrupted directories).
+
+## 0.4.2 — 2026-11-27
+
+- Maps app (0.4.0, 0.4.1) on top of main 0.3.21 (Lecture, Púca, control center).
+
+## 0.4.1 — 2026-11-26
+
+- Maps: dots and the position arrow are only drawn in the screen strips they touch (fewer
+  draw tasks per frame while panning).
+
+## 0.4.0 — 2026-11-26
+
+- New **Maps** app: offline OpenStreetMap tiles from the SD card (`/tiles/<z>/<x>/<y>.png`,
+  the MCLite / MeshCore T-Deck layout, zoom levels detected), GPS position with a heading
+  arrow and accuracy disc, MeshCore nodes that advertise a position (tap for name, distance
+  and age), drag with momentum, pinch / double-tap / buttons to zoom, two levels of
+  over-zoom, missing tiles filled from a wider level, scale bar. Tiles decoded in PSRAM by a
+  background task (ROM `tinfl`), cache freed on exit.
+- Touch: the second finger of the CST9217 is read (`display_touch_second()`).
+- MeshCore: `mc_node_positions()` lists contacts that advertise a position.
+- Host test for the PNG tile decoder (`host_tests/test_png.c`, needs Pillow and zlib).
+## 0.3.21 — 2026-11-27
+
+- Build of main with the control center redesign (0.3.20), the Púca redesign (0.3.13) and
+  Now playing (0.3.3).
+
+## 0.3.20 — 2026-11-27
+
+- Control center redesigned: the status line at the top (battery, Bluetooth, gear) is gone,
+  the tiles move up and are slightly shorter, and a third row adds **MeshCore** (red badge
+  with the unread count, refreshed every 2 s while shown; tap opens the app, long press turns
+  it on or off), **Battery** (level icon with the percentage below, tap opens Energy) and
+  **Settings**. The full-width MeshCore pill is removed.
+- Control center: brightness and volume are large sliders like Now playing's volume bar
+  (touch or drag, value shown inside), instead of − / + buttons. Brightness is saved and the
+  volume test beep plays when the finger lifts. Swiping up from a slider closes the center
+  and puts its value back.
+- Control center: it closes only by pushing it back up (or the button); swiping right no
+  longer closes it.
+- Bluetooth tile reads "iPhone" when the phone is connected. Wi-Fi tile keeps the network
+  name on one line.
+
+## 0.3.13 — 2026-11-27
+
+- Merge of the Púca redesign (0.3.10–0.3.12) with the Now playing work (0.3.1–0.3.3).
+- Púca: the PSRAM cache (scenery, clouds, smoothed sprites, about 1 MB) is freed 5 minutes
+  after leaving the app; reopening within that time stays immediate.
+
+## 0.3.12 — 2026-11-27
+
+- Púca: the eyes and mouth follow the head when the pet breathes.
+- Púca opens faster: the scenery is computed with integer colour mixing, and the scenery,
+  clouds and smoothed sprites stay in PSRAM after the first opening (about 1 MB), so the
+  next openings are immediate.
+
+## 0.3.11 — 2026-11-27
+
+- Púca: no more black streaks or stray pixels behind the moving pet (the app now refreshes
+  full-width bands only, started on the panel's TE).
+- Púca: top buttons, gauges and the bottom row moved in from the rounded corners.
+
+## 0.3.10 — 2026-11-27
+
+- Púca redrawn: full-screen scene (rounded corners included), scenery at full resolution
+  (dithered gradient sky, sun or moon crossing the sky with a halo, stars, soft drifting
+  clouds, mountains, hills, flowery meadow), pixel art scaled ×6 with smoothed, anti-aliased
+  outlines, soft shadow under the pet, 25 frames/s with only moving areas redrawn.
+- Púca ergonomics: four big round buttons (88 px) instead of five small ones (*clean* and
+  *heal* merged into *care*), larger gauges and texts, round back and sound buttons, big
+  left/right buttons in the game, large meal cards.
+## 0.3.3 — 2026-11-27
+
+- Now playing: the volume bar's touch area reaches 30 px around it (down to the screen's
+  bottom edge, almost up to the buttons), so a finger slightly off the bar sets the volume
+  instead of swiping back.
+
+## 0.3.2 — 2026-11-27
+
+- Now playing: dragging along the volume bar no longer triggers the "back" swipe (LVGL passes
+  gestures up to the screen by default).
+- Now playing: while it is on screen, the Bluetooth link switches to its fast setting
+  (15-30 ms, like with the MeshCore app) so volume steps follow the finger; it goes back to
+  the economical link when the screen goes off or another screen opens.
+- Now playing: the volume bar is narrower and higher (340 × 64 px) so its rounded ends stay
+  inside the screen's rounded corners.
+
+## 0.3.1 — 2026-11-27
+
+- Now playing: the volume is a wide bar you touch or drag with a finger (like the iPhone)
+  instead of the small − / + buttons; the watch sends the iPhone's volume steps one by one
+  until the bar's level is reached (AMS has no direct volume setting). Bigger previous /
+  play / next buttons, larger title and artist, album line removed.
+- Now playing stays open while music plays (or was paused less than 10 minutes ago): the
+  screen timing out or the button switches the screen off on it, and waking the watch comes
+  straight back to it. A notification opened from it returns to it.
+
 ## 0.3.0 — 2026-11-26
 
 - Version scheme: the minor number goes up with each new app or major feature, the patch
