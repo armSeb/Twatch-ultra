@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
-## 0.4.8 — 2026-11-30
+## 0.4.9 — 2026-11-30
 
 - App grid: no more "Apps" title, the grid now fills the whole screen and scrolls under the
   rounded corners. Larger icons (96 px) and app names in the regular 24 px text font (a
