@@ -2,6 +2,7 @@
 #include "sdcard.h"
 #include <stdlib.h>
 #include <string.h>
+#include <assert.h>
 #include "board.h"
 #include "spi_bus.h"
 #include "xl9555.h"
@@ -128,6 +129,41 @@ static void bus_put(void)
     spi_peers_put();
 }
 
+/* ---------------- montages FAT : un à la fois (voir sdcard.h) ---------------- */
+static SemaphoreHandle_t s_fat_mx;
+
+void fat_mount_lock(void)
+{
+    static portMUX_TYPE m = portMUX_INITIALIZER_UNLOCKED;
+    if (!s_fat_mx) {
+        SemaphoreHandle_t n = xSemaphoreCreateMutex();
+        assert(n);
+        portENTER_CRITICAL(&m);
+        if (!s_fat_mx) { s_fat_mx = n; n = NULL; }
+        portEXIT_CRITICAL(&m);
+        if (n) vSemaphoreDelete(n);
+    }
+    xSemaphoreTake(s_fat_mx, portMAX_DELAY);
+}
+
+void fat_mount_unlock(void) { xSemaphoreGive(s_fat_mx); }
+
+static esp_err_t sd_fat_mount(const sdmmc_host_t *host, const sdspi_device_config_t *slot,
+                              const esp_vfs_fat_mount_config_t *mc, sdmmc_card_t **card)
+{
+    fat_mount_lock();
+    esp_err_t e = esp_vfs_fat_sdspi_mount(SD_ROOT, host, slot, mc, card);
+    fat_mount_unlock();
+    return e;
+}
+
+static void sd_fat_unmount(sdmmc_card_t *card)
+{
+    fat_mount_lock();
+    esp_vfs_fat_sdcard_unmount(SD_ROOT, card);
+    fat_mount_unlock();
+}
+
 static bool try_mount(void)
 {
     if (!bus_get()) return false;
@@ -143,7 +179,7 @@ static bool try_mount(void)
     };
     sdmmc_card_t *card = NULL;
     xSemaphoreTake(s_mx, portMAX_DELAY);
-    esp_err_t e = esp_vfs_fat_sdspi_mount(SD_ROOT, &host, &slot, &mc, &card);
+    esp_err_t e = sd_fat_mount(&host, &slot, &mc, &card);
     if (e == ESP_OK) { s_card = card; s_parked = false; s_last_use = esp_timer_get_time(); }
     xSemaphoreGive(s_mx);
     if (e != ESP_OK) {
@@ -178,7 +214,7 @@ static void fat_unmount(sd_state_t next)
     xSemaphoreTake(s_mx, portMAX_DELAY);
     set_state(next);                         /* plus personne n'entre (sd_lock) */
     for (int i = 0; i < s_ncloser; i++) s_closer[i]();   /* fichiers gardés ouverts : fermés avant */
-    esp_vfs_fat_sdcard_unmount(SD_ROOT, s_card);
+    sd_fat_unmount(s_card);
     s_card = NULL;
     xSemaphoreGive(s_mx);
 }
@@ -191,7 +227,7 @@ static void park(void)
     bool now = s_state == SD_MOUNTED && !s_parked;
     if (now) {
         for (int i = 0; i < s_ncloser; i++) s_closer[i]();
-        esp_vfs_fat_sdcard_unmount(SD_ROOT, s_card);
+        sd_fat_unmount(s_card);
         s_card = NULL;
         s_parked = true;
     }
@@ -214,7 +250,7 @@ static bool unpark_locked(void)
         if (bus_get()) {
             vTaskDelay(pdMS_TO_TICKS(50));
             sdmmc_card_t *card = NULL;
-            esp_err_t e = esp_vfs_fat_sdspi_mount(SD_ROOT, &host, &slot, &mc, &card);
+            esp_err_t e = sd_fat_mount(&host, &slot, &mc, &card);
             if (e == ESP_OK) {
                 s_card = card;
                 s_parked = false;
