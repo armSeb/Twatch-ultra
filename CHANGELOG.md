@@ -2,6 +2,19 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## Unreleased
+
+- PC tool `tools/tuiles/generer-tuiles.sh` (Linux, Docker): offline map tiles for the Maps
+  app from a Geofabrik OpenStreetMap extract (Planetiler + MapLibre Native), large-label
+  style for the watch screen, SD space estimate before drawing, resume. Output is a single
+  `tiles.pmtiles` file (PMTiles v3, identical tiles stored once), quick to copy to the SD card;
+  optional copy with `--sd`. See docs/fr/tiles.md.
+
+## 0.5.1 — 2026-11-30
+
+- Build of main with the power modes (0.5.0), the full-screen app grid (0.4.9) and the OTA
+  fixes (0.4.8, 0.4.10).
+
 ## 0.5.0 — 2026-11-30
 
 - Power modes: Normal, Saver and Night, chosen from the control centre (tap the battery
@@ -19,6 +32,32 @@ All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 - Settings are never changed by a mode (except Wi-Fi and GPS turned off on entry): every
   feature comes back when the mode ends.
 - Updates now allowed down to 15 % battery (was 30 %).
+
+## 0.4.10 — 2026-11-30
+
+- OTA update: the watch shows "Réception… 0 %" as soon as the upload starts, instead of
+  staying unchanged until the first percent arrives.
+
+## 0.4.9 — 2026-11-30
+
+- App grid: no more "Apps" title, the grid now fills the whole screen and scrolls under the
+  rounded corners. Larger icons (96 px) and app names in the regular 24 px text font (a
+  name too long for its cell falls back to the small font). At the top and bottom of the
+  list, the corner icons stay fully inside the visible rounded area.
+
+## 0.4.8 — 2026-11-30
+
+- OTA update: the phone no longer drops off the watch's Wi-Fi when the upload starts. The
+  update slot was erased in one go before the first byte was written (about 3.5 MB, 10-20 s
+  with the flash cache off almost all the time, so Wi-Fi barely ran); it is now erased 64 KB
+  at a time as the image arrives.
+
+## 0.4.7 — 2026-11-30
+
+- Fixed a crash at start-up (assert in `xTaskPriorityDisinherit`, reading the MeshCore
+  history): the SD card task and MeshCore could mount their FAT volumes at the same time,
+  and ESP-IDF then gave both the same volume number and the same FatFs lock. FAT mounts
+  and unmounts now happen one at a time.
 
 ## 0.4.6 — 2026-11-27
 

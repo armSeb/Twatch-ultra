@@ -238,7 +238,6 @@ static const tr_t EN[] = {
     { "Lecture", "Now playing" },
 
     /* lanceur, contrôles rapides, apps */
-    { "Apps", "Apps" },
     { "iPhone connecté", "iPhone connected" },
     { "Bluetooth coupé", "Bluetooth off" },
     { "iPhone absent", "iPhone away" },

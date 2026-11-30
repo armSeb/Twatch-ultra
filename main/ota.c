@@ -13,6 +13,8 @@
 #include "nvs.h"
 #include "esp_system.h"
 #include "esp_ota_ops.h"
+#include "esp_partition.h"
+#include "spi_flash_mmap.h"
 #include "esp_app_format.h"
 #include "esp_image_format.h"
 #include "esp_app_desc.h"
@@ -326,10 +328,40 @@ typedef struct {
     esp_ota_handle_t h;
     const void *buf;
     size_t len;
+    size_t wrote, erased;               /* octets écrits / effacés depuis le début de l'emplacement */
 } fl_ota_t;
 
-static esp_err_t fl_ota_begin(void *a) { fl_ota_t *o = a; return esp_ota_begin(o->dst, o->size, &o->h); }
-static esp_err_t fl_ota_write(void *a) { fl_ota_t *o = a; return esp_ota_write(o->h, o->buf, o->len); }
+/* Effacement au fil de l'eau, par blocs de 64 Ko juste avant d'écrire.
+ * Tout effacer d'un coup (~3,5 Mo, 10-20 s cache coupé presque en continu)
+ * privait le Wi-Fi de processeur assez longtemps pour que le téléphone
+ * quitte le point d'accès avant le premier octet écrit. Un bloc coupe le
+ * cache ~150 ms, puis TCP reprend ; 4 Ko à la fois (ancienne méthode)
+ * faisait 860 pauses au lieu de 55. */
+#define OTA_ERASE_BLK (64 * 1024)
+static esp_err_t fl_ota_begin(void *a)
+{
+    fl_ota_t *o = a;
+    o->wrote = 0;
+    o->erased = SPI_FLASH_SEC_SIZE;     /* esp_ota_begin efface le premier secteur, et lui seul */
+    return esp_ota_begin(o->dst, 1, &o->h);
+}
+static esp_err_t fl_ota_write(void *a)
+{
+    fl_ota_t *o = a;
+    size_t need = o->wrote + o->len;
+    size_t end = (o->size + SPI_FLASH_SEC_SIZE - 1) & ~(size_t)(SPI_FLASH_SEC_SIZE - 1);
+    while (o->erased < need && o->erased < end) {
+        size_t to = (o->erased / OTA_ERASE_BLK + 1) * OTA_ERASE_BLK;   /* bloc aligné suivant */
+        if (to > end) to = end;
+        esp_err_t e = esp_partition_erase_range(o->dst, o->erased, to - o->erased);
+        if (e != ESP_OK) return e;
+        o->erased = to;
+    }
+    if (need > end) return ESP_ERR_INVALID_SIZE;
+    esp_err_t e = esp_ota_write(o->h, o->buf, o->len);
+    if (e == ESP_OK) o->wrote = need;
+    return e;
+}
 static esp_err_t fl_ota_end(void *a) { fl_ota_t *o = a; return esp_ota_end(o->h); }
 static esp_err_t fl_ota_abort(void *a) { fl_ota_t *o = a; return esp_ota_abort(o->h); }
 static esp_err_t fl_ota_boot(void *a) { fl_ota_t *o = a; return esp_ota_set_boot_partition(o->dst); }
@@ -425,17 +457,15 @@ esp_err_t ota_http_update(httpd_req_t *r, bool web)
             }
             memcpy(s_new_ver, d->version, sizeof(s_new_ver) - 1);
             s_new_ver[sizeof(s_new_ver) - 1] = 0;
-            /* effacement de toute la taille de l'image d'un coup, avant de
-             * recevoir la suite : sinon chaque secteur s'efface en cours de
-             * route (~45 ms, cache coupé), le Wi-Fi perd des paquets et TCP
-             * ralentit puis repart. Le téléphone patiente quelques secondes. */
-            int64_t t0 = esp_timer_get_time();
+            /* l'emplacement s'efface par blocs de 64 Ko au fil de la réception
+             * (fl_ota_write) */
             o.size = r->content_len;
             if (fl_call(fl_ota_begin, &o) != ESP_OK) {
                 o.h = 0;
                 return fail(r, NULL, OTA_EV_ERR_WRITE, "flash_prep");
             }
-            ESP_LOGI(TAG, "emplacement effacé en %d ms", (int)((esp_timer_get_time() - t0) / 1000));
+            post_ev(0);                    /* l'écran montre tout de suite que ça commence */
+            last_pct = 0;
             s_last_activity_us = esp_timer_get_time();
             checked = true;
         }
