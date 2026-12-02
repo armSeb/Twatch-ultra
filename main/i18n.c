@@ -704,7 +704,10 @@ static const tr_t EN[] = {
     { "Carte SD prêtée au PC.", "SD card shared with the PC." },
     { "Pas de carte SD.\nLes cartes s'y rangent dans le dossier tiles.", "No SD card.\nMaps go in its tiles folder." },
     { "Aucune carte sur la carte SD.\nCopier les tuiles dans tiles/z/x/y.png", "No maps on the SD card.\nCopy tiles to tiles/z/x/y.png" },
-    { "Mémoire insuffisante pour les cartes.", "Not enough memory for maps." },
+    { "Mémoire insuffisante pour les cartes.\nPSRAM libre : %u Ko", "Not enough memory for maps.\nFree PSRAM: %u KB" },
+    { "Arrêter la musique ?", "Stop the music?" },
+    { "Arrêter", "Stop" },
+    { "Le module en cours occupe la mémoire dont les cartes ont besoin.", "The module playing holds the memory the maps need." },
     /* GPS (app_gps.c) */
     { "Les annonces ne donnent pas de position.", "Adverts carry no position." },
     { "Position du GPS, ou la dernière connue sans fix.", "GPS position, or the last known one without a fix." },

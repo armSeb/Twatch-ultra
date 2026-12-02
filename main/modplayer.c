@@ -486,6 +486,7 @@ void mp_stop(void)
 }
 
 bool mp_active(void) { return s_alive && !s_pause; }
+bool mp_alive(void) { return s_alive; }
 
 void mp_get(mp_status_t *out)
 {
