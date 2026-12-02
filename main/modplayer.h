@@ -83,6 +83,7 @@ void mp_prev(void);                      /* début du morceau si > 3 s, sinon le
 void mp_stop(void);                      /* arrête et libère tout */
 void mp_set_mode(mp_mode_t m);
 void mp_get(mp_status_t *out);
-bool mp_active(void);                    /* lecture ou chargement (pas en pause) */
+bool mp_active(void);
+bool mp_alive(void);                     /* module chargé (lecture, pause ou chargement) */                    /* lecture ou chargement (pas en pause) */
 /* copie les MP_SCOPE_N derniers échantillons mixés (avant le volume) */
 void mp_scope(int16_t *out);

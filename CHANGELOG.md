@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.6.4 — 2026-12-02
+
+- Modules: a paused module no longer stays in PSRAM after leaving the app. The decoded module
+  (up to several MB) was only freed when playback stopped, so Maps then said "not enough memory".
+  Leaving the app while paused now stops and frees it; music that is playing keeps going.
+- Maps: if a module is still loaded when the tile cache can't fit, a paused one is freed
+  silently and a playing one triggers a "Stop the music?" prompt. The out-of-memory message
+  now shows the free PSRAM.
+
 ## 0.6.3 — 2026-12-02
 
 - MeshCore: messages read on the watch no longer come back as new after a reboot. The watch

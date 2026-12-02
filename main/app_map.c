@@ -36,6 +36,8 @@
 #include "i18n.h"
 #include "gnss.h"
 #include "maptiles.h"
+#include "modplayer.h"
+#include "esp_heap_caps.h"
 #include "sdcard.h"
 #include "display.h"
 #include "power.h"
@@ -877,7 +879,13 @@ static void show_state(void)
         break;
     }
     case MT_NO_TILES: m = _("Aucune carte sur la carte SD.\nCopier les tuiles dans tiles/z/x/y.png"); break;
-    case MT_NO_MEM: m = _("Mémoire insuffisante pour les cartes."); break;
+    case MT_NO_MEM: {
+        static char b[96];
+        snprintf(b, sizeof b, _("Mémoire insuffisante pour les cartes.\nPSRAM libre : %u Ko"),
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+        m = b;
+        break;
+    }
     default: break;
     }
     if (m) {
@@ -962,12 +970,29 @@ static lv_obj_t *round_btn(lv_obj_t *scr, const char *sym, lv_event_cb_t cb)
 
 static void back_cb(lv_event_t *e) { app_close(); }
 
+/* Le cache de tuiles demande ~3 Mo de PSRAM ; un module de l'app Modules
+ * peut en tenir autant. En pause il est libéré d'office ; en lecture, on
+ * propose d'arrêter la musique. */
+static void stop_music_cb(bool ok, void *ud)
+{
+    if (!ok || !v_map) return;
+    mp_stop();
+    if (mt_open()) { s_mts = MT_SCANNING; show_state(); }
+}
+
+static void open_tiles(void)
+{
+    if (mt_open() || !mp_alive()) return;
+    if (!mp_active()) { mp_stop(); mt_open(); return; }
+    ui_confirm(_("Arrêter la musique ?"), _("Le module en cours occupe la mémoire dont les cartes ont besoin."),
+               _("Arrêter"), C_ACC, stop_music_cb, NULL);
+}
+
 static void create(lv_obj_t *scr)
 {
     s_mts = MT_SCANNING;
     s_tick_n = 0;
     s_down = false;
-    mt_open();
     mc_conv_refresh();
     load_nodes();
 
@@ -1012,6 +1037,7 @@ static void create(lv_obj_t *scr)
     v_poll = lv_timer_create(poll_cb, 50, NULL);
     v_tick = lv_timer_create(tick_cb, 1000, NULL);
     gnss_live(true);
+    open_tiles();
     poll_cb(v_poll);
 }
 

@@ -673,10 +673,15 @@ static void on_show(void)
     if (v_tmr) lv_timer_resume(v_tmr);
 }
 
+static bool busy(void);
+
 static void on_hide(void)
 {
     if (v_tmr) lv_timer_pause(v_tmr);
-    if (app_leaving_for_good() && mp_active()) ui_toast(_("La musique continue"));
+    if (!app_leaving_for_good()) return;
+    if (mp_active()) ui_toast(_("La musique continue"));
+    else if (busy()) mp_stop();               /* en pause : le module décodé (jusqu'à plusieurs Mo de
+                                                 PSRAM) ne doit pas rester pris une fois sorti */
 }
 
 /* retour : lecteur → liste → sortie (la musique continue, on la retrouve
