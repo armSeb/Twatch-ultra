@@ -39,8 +39,10 @@ void mch_frame_synced(const uint8_t *frame, int len);   /* trame récupérée pa
  * trame mise en file), sinon envoyé depuis l'app */
 void mch_add(mc_msg_t *m, bool recv);
 /* message de la file de l'app absent de l'anneau (mise à jour, anneau
- * perdu) : ajouté tel quel ; false s'il y est déjà */
-bool mch_has_qkey(uint32_t qkey);
+ * perdu) : ajouté tel quel ; false s'il y est déjà. mch_has_qkey est vrai
+ * aussi pour un message déjà passé par l'anneau puis sorti (trop de messages
+ * depuis la dernière visite de l'app) : il a déjà été vu, pas de doublon. */
+bool mch_has_qkey(uint32_t qkey, uint32_t ts);
 bool mch_import(const mc_msg_t *m);
 
 /* état d'un message envoyé depuis la montre (MC_F_PEND/ACK/FAIL, hops,

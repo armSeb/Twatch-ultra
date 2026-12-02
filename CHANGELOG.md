@@ -2,6 +2,19 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.6.3 — 2026-12-02
+
+- MeshCore: messages read on the watch no longer come back as new after a reboot. The watch
+  keeps its last 128 messages, but the app's queue holds up to 256: when more than 128 arrived
+  since the app last connected (busy channels), the oldest ones left the watch history while
+  still waiting for the app, and every boot copied them back from the queue as new, unread
+  messages (and archived them again on the SD card). The watch now remembers the fingerprints
+  of those messages (1 KB at most, saved with the history, no extra write) and skips them; for
+  histories written before this version, a queue message older than everything a full history
+  holds is skipped too. Messages are still delivered to the app as before.
+- MeshCore: a reboot requested by the companion app now saves the history first (read state
+  from the last 30 seconds was lost).
+
 ## 0.5.7 — 2026-12-02
 
 - SD card: the card stays powered while it rests between accesses (FAT unmounted, SPI bus

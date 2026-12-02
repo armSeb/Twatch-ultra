@@ -24,6 +24,7 @@ static const char *TAG = "mchist";
 #define ARCH_DIR      SD_ROOT "/meshcore"
 #define ARCH_BLK      8                    /* enregistrements lus d'un coup */
 #define QFRAME_MAX    200
+#define GONE_MAX      256                  /* = OFFLINE_QUEUE_SIZE (meshcore_defs.cmake) */
 
 typedef struct { char b[MC_ARCH_REC]; } arch_rec_t;     /* une ligne JSON (mc_text.h) */
 
@@ -42,6 +43,12 @@ static int s_qlen;
 
 EXT_RAM_BSS_ATTR static mch_peer_t s_peers[MCH_PEERS_MAX];
 static int s_npeers;
+
+/* Messages sortis de l'anneau (plus de MC_HIST_N reçus depuis la dernière
+ * visite de l'app) mais encore dans sa file : leur empreinte suffit pour ne
+ * pas les recopier au démarrage comme nouveaux et non lus (import_queue). */
+EXT_RAM_BSS_ATTR static uint32_t s_gone[GONE_MAX];
+static int s_ngone;
 static volatile bool s_peers_req = true;
 
 #define AT(i) s_ring[(s_head - 1 - (i) + 2 * MC_HIST_N) % MC_HIST_N]   /* 0 : le plus récent */
@@ -67,6 +74,32 @@ static void notify(const mc_msg_t *m)
 }
 
 /* ------------------------------------------------------------------ anneau */
+static void gone_add(uint32_t k)            /* sous le verrou */
+{
+    if (s_ngone == GONE_MAX) memmove(s_gone, s_gone + 1, (GONE_MAX - 1) * sizeof *s_gone);
+    else s_ngone++;
+    s_gone[s_ngone - 1] = k;
+}
+
+static bool gone_take(uint32_t k, bool remove)    /* sous le verrou */
+{
+    for (int i = 0; i < s_ngone; i++) {
+        if (s_gone[i] != k) continue;
+        if (remove) memmove(s_gone + i, s_gone + i + 1, (size_t)(--s_ngone - i) * sizeof *s_gone);
+        return true;
+    }
+    return false;
+}
+
+static void push(const mc_msg_t *m)         /* sous le verrou */
+{
+    mc_msg_t *old = &s_ring[s_head];
+    if (s_n == MC_HIST_N && old->qkey && !(old->flags & MC_F_APP)) gone_add(old->qkey);
+    *old = *m;
+    s_head = (s_head + 1) % MC_HIST_N;
+    if (s_n < MC_HIST_N) s_n++;
+}
+
 void mch_frame_queued(const uint8_t *frame, int len)
 {
     if (len <= 0 || len > QFRAME_MAX) { s_qlen = 0; return; }
@@ -91,9 +124,7 @@ void mch_add(mc_msg_t *m, bool recv)
         for (int i = 0; i < s_n; i++)
             if (same(&AT(i), m->kind, m->peer)) AT(i).flags |= MC_F_READ;
     }
-    s_ring[s_head] = *m;
-    s_head = (s_head + 1) % MC_HIST_N;
-    if (s_n < MC_HIST_N) s_n++;
+    push(m);
     touch();
     unlock();
     notify(m);
@@ -114,15 +145,20 @@ void mch_frame_synced(const uint8_t *frame, int len)
             break;
         }
     }
+    if (!hit && gone_take(k, true)) touch();
     unlock();
     if (hit) notify(NULL);
 }
 
-bool mch_has_qkey(uint32_t qkey)
+bool mch_has_qkey(uint32_t qkey, uint32_t ts)
 {
     bool hit = false;
     lock();
     for (int i = 0; i < s_n && !hit; i++) hit = AT(i).qkey == qkey;
+    if (!hit) hit = gone_take(qkey, false);
+    /* anneau plein et message plus ancien que tout ce qu'il garde : il y est
+     * passé et en est sorti (historiques d'avant 0.6.3, sans liste) */
+    if (!hit && s_n == MC_HIST_N && ts && ts < AT(s_n - 1).ts) hit = true;
     unlock();
     return hit;
 }
@@ -139,10 +175,9 @@ bool mch_import(const mc_msg_t *m)
             return false;
         }
     }
-    s_ring[s_head] = *m;
-    s_ring[s_head].seq = ++s_seq;
-    s_head = (s_head + 1) % MC_HIST_N;
-    if (s_n < MC_HIST_N) s_n++;
+    mc_msg_t c = *m;
+    c.seq = ++s_seq;
+    push(&c);
     touch();
     unlock();
     return true;
@@ -218,10 +253,16 @@ void mch_save_now(void)
     h.seq = s_seq;
     h.arch_seq = s_arch_seq;
     for (int i = 0; i < s_n; i++) snap[i] = AT(s_n - 1 - i);     /* du plus ancien au plus récent */
+    EXT_RAM_BSS_ATTR static uint32_t gone[GONE_MAX];
+    uint32_t ng = (uint32_t)s_ngone;
+    memcpy(gone, s_gone, ng * sizeof *gone);
     s_dirty_at = 0;
     unlock();
+    /* fin du fichier : nombre puis empreintes sorties de l'anneau (ignorées
+     * par les versions d'avant 0.6.3) */
     FILE *f = fopen(HIST_TMP, "wb");
-    bool ok = f && fwrite(&h, sizeof h, 1, f) == 1 && fwrite(snap, sizeof(mc_msg_t), h.n, f) == h.n;
+    bool ok = f && fwrite(&h, sizeof h, 1, f) == 1 && fwrite(snap, sizeof(mc_msg_t), h.n, f) == h.n &&
+              fwrite(&ng, sizeof ng, 1, f) == 1 && fwrite(gone, sizeof *gone, ng, f) == ng;
     if (f && fclose(f) != 0) ok = false;
     if (ok) {
         remove(HIST_PATH);                  /* FAT : rename ne remplace pas */
@@ -287,6 +328,7 @@ static bool load_v1(FILE *f, uint32_t n)
 
 static bool load_from(const char *path)
 {
+    s_ngone = 0;
     FILE *f = fopen(path, "rb");
     if (!f) return false;
     hist_hdr_t h;
@@ -310,6 +352,9 @@ static bool load_from(const char *path)
         s_head = n % MC_HIST_N;
         s_seq = top;
         s_arch_seq = h.arch_seq <= top ? h.arch_seq : top;
+        uint32_t ng = 0;
+        if (n == (int)h.n && fread(&ng, sizeof ng, 1, f) == 1 && ng <= GONE_MAX)
+            s_ngone = (int)fread(s_gone, sizeof *s_gone, ng, f);
         ESP_LOGI(TAG, "%d message(s) dans l'historique", n);
     }
     fclose(f);
