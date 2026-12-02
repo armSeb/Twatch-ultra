@@ -51,8 +51,12 @@ static sd_flush_cb_t s_closer[MAX_FLUSHERS];
 static int s_ncloser;
 static volatile uint32_t s_flushes;      /* vidages faits (sd_flush_wait) */
 /* Carte « au repos » : état SD_MOUNTED pour le reste du firmware, mais FAT
- * démontée et rail coupé (une carte au repos sous tension tire des dizaines
- * de mA). sd_lock() la réveille. Modifié sous s_mx. */
+ * démontée et bus SPI rendu. Le rail SD reste allumé, CS tenu haut : une
+ * carte hors tension sur un bus où la radio continue de parler est
+ * alimentée à moitié par les lignes MOSI/SCK, et c'est ainsi qu'une carte
+ * se fait corrompre (carte de Seb effacée en 0.5.6). Une carte au repos,
+ * CS haut, ne tire presque rien (les 40 mA d'autrefois venaient du contact
+ * SD_DET, corrigé en 0.2.50). sd_lock() la réveille. Modifié sous s_mx. */
 static volatile bool s_parked;
 static volatile int64_t s_last_use;
 static int64_t s_on_since = -1, s_on_us;  /* carte alimentée : depuis, cumul */
@@ -233,9 +237,17 @@ static void park(void)
     }
     xSemaphoreGive(s_mx);
     if (!now) return;
+    spi_sd_get();                            /* rail gardé : jamais coupé sous une carte insérée */
     bus_put();
-    ESP_LOGI(TAG, "carte au repos (hors tension)");
-    spi_sd_try_off();                        /* radio en marche : peut-elle s'en passer ? */
+    s_on_since = esp_timer_get_time();       /* toujours alimentée */
+    ESP_LOGI(TAG, "carte au repos (démontée, alimentée)");
+}
+
+/* rail gardé par park() : rendu quand la carte quitte le repos */
+static void park_release(void)
+{
+    if (s_on_since >= 0) { s_on_us += esp_timer_get_time() - s_on_since; s_on_since = -1; }
+    spi_sd_put();
 }
 
 /* sous s_mx, carte au repos : rallumée et remontée */
@@ -252,6 +264,7 @@ static bool unpark_locked(void)
             sdmmc_card_t *card = NULL;
             esp_err_t e = sd_fat_mount(&host, &slot, &mc, &card);
             if (e == ESP_OK) {
+                park_release();              /* bus_get a repris le rail */
                 s_card = card;
                 s_parked = false;
                 s_last_use = esp_timer_get_time();
@@ -263,6 +276,7 @@ static bool unpark_locked(void)
         }
         vTaskDelay(pdMS_TO_TICKS(500));
     }
+    park_release();
     s_parked = false;
     set_state(SD_FAILED);
     return false;
@@ -274,6 +288,7 @@ static void do_unmount(sd_state_t next)
         xSemaphoreTake(s_mx, portMAX_DELAY);
         set_state(next);
         s_parked = false;
+        park_release();
         xSemaphoreGive(s_mx);
         ESP_LOGI(TAG, "%s", next == SD_EJECTED ? "carte éjectée" : "carte retirée");
     } else if (s_state == SD_MOUNTED) {
