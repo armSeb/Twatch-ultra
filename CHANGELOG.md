@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.6.1 — 2026-12-02
+
+- Modules: a long file name in the list no longer wraps onto the title (labels kept to one
+  line, cut with an ellipsis).
+
 ## 0.6.0 — 2026-12-02
 
 - New **Modules** app: plays tracker music (.mod, .xm, .s3m, .it) from the `MODS` folder of the

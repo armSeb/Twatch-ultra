@@ -471,6 +471,7 @@ static void build_player(lv_obj_t *scr)
     v_sub = ui_label(scr, &font_text, C_DIM, "");
     lv_obj_set_width(v_sub, UI_W);
     lv_label_set_long_mode(v_sub, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(v_sub, font_text.line_height);   /* une ligne : sans hauteur fixe, LONG_DOT passe à la ligne */
     lv_obj_set_style_text_align(v_sub, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(v_sub, LV_ALIGN_TOP_MID, 0, 42);
 
@@ -487,6 +488,7 @@ static void build_player(lv_obj_t *scr)
     v_ins = ui_label(scr, &font_text, C_MOD, "");
     lv_obj_set_width(v_ins, UI_W);
     lv_label_set_long_mode(v_ins, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(v_ins, font_text.line_height);   /* une ligne : sans hauteur fixe, LONG_DOT passe à la ligne */
     lv_obj_set_style_text_align(v_ins, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(v_ins, LV_ALIGN_TOP_MID, 0, VIZ_Y + VIZ_H + 4);
     lv_obj_set_style_opa(v_ins, LV_OPA_TRANSP, 0);
@@ -578,6 +580,7 @@ static void list_fill(void)
         lv_obj_t *t = ui_label(r, &font_text, i == cur ? C_MOD : C_FG, b);
         lv_obj_set_width(t, LV_PCT(100));
         lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+        lv_obj_set_height(t, font_text.line_height);   /* une ligne : sans hauteur fixe, LONG_DOT passe à la ligne */
         lv_obj_align(t, LV_ALIGN_TOP_LEFT, 0, 10);
         if (i == cur) {
             snprintf(b, sizeof b, LV_SYMBOL_AUDIO "  %s", f->name);
@@ -586,6 +589,7 @@ static void list_fill(void)
         lv_obj_t *s = ui_label(r, &font_text, C_DIM, b);
         lv_obj_set_width(s, LV_PCT(100));
         lv_label_set_long_mode(s, LV_LABEL_LONG_DOT);
+        lv_obj_set_height(s, font_text.line_height);   /* une ligne : sans hauteur fixe, LONG_DOT passe à la ligne */
         lv_obj_align(s, LV_ALIGN_BOTTOM_LEFT, 0, -10);
     }
     if (cur_row) lv_obj_scroll_to_view(cur_row, LV_ANIM_OFF);
