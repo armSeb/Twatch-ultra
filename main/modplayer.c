@@ -5,9 +5,9 @@
  *   - « mod » (pile en PSRAM, vit le temps de la lecture) : décode le module
  *     chargé (libxmp), mixe par blocs de 16 ms, publie l'état pour l'image
  *     et écrit sur le haut-parleur (sound_stream_write rythme la boucle) ;
- *   - « modload » (pile interne, éphémère) : lit le fichier sur la carte
- *     dans un tampon PSRAM, par morceaux, en rendant la carte entre deux.
- *     La pile interne évite toute lecture de carte depuis une pile en PSRAM.
+ *   - « modload » (pile interne, éphémère) : libxmp y décode le fichier
+ *     directement depuis la carte vers la PSRAM. La pile interne évite toute
+ *     lecture de carte depuis une pile en PSRAM.
  */
 #include <ctype.h>
 #include <dirent.h>
@@ -33,7 +33,6 @@
 
 #define TAG "mod"
 #define BLOCK      512                        /* échantillons par bloc : 16 ms */
-#define CHUNK      (32 * 1024)                /* lecture de carte par morceau */
 #define MAX_BYTES  (4 * 1024 * 1024)
 #define GAIN_Q12   6144                       /* ×1,5 : le mixage libxmp garde de la marge */
 
@@ -55,8 +54,7 @@ static volatile mp_mode_t s_mode = MP_ORDER;
 static esp_pm_lock_handle_t s_cpu_lock;
 
 /* chargement */
-static uint8_t *s_buf;
-static uint32_t s_buf_len;
+static xmp_context s_ctx;                     /* contexte libxmp de la tâche mod */
 static volatile mp_err_t s_load_err;
 
 /* ------------------------------------------------------------------ */
@@ -160,42 +158,33 @@ const mp_file_t *mp_file(int i) { return (s_files && i >= 0 && i < s_nfiles) ? &
 /* ------------------------------------------------------------------ */
 /* Chargement                                                           */
 /* ------------------------------------------------------------------ */
+/* Le module est décodé par libxmp directement depuis la carte (dans cette
+ * tâche à pile interne, carte tenue le temps du chargement) : en mémoire, il
+ * n'y a que le module décodé, jamais le fichier en plus. */
 static void loader_task(void *arg)
 {
     const mp_file_t *f = arg;
     char path[80];
     snprintf(path, sizeof path, MP_DIR "/%s", f->name);
     mp_err_t err = MP_ERR_READ;
-    s_buf = NULL;
-    s_buf_len = 0;
-    int fd = -1;
-    uint32_t size = 0, got = 0;
     if (!sd_lock()) { err = MP_ERR_NO_SD; goto out; }
-    fd = open(path, O_RDONLY);
     struct stat st;
-    if (fd >= 0 && fstat(fd, &st) == 0) size = st.st_size;
-    sd_unlock();
-    if (fd < 0 || size < 64) goto out;
-    /* libxmp recopie les échantillons (et décompresse ceux de l'IT) : il
-     * faut le fichier, plus au moins deux fois sa taille */
-    size_t room = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
-    if (size > MAX_BYTES || (size_t)size * 3 > room) { err = MP_ERR_TOO_BIG; goto out; }
-    s_buf = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
-    if (!s_buf) { err = MP_ERR_MEM; goto out; }
-    while (got < size && !s_quit && s_req < 0 && !s_skip) {
-        uint32_t want = size - got < CHUNK ? size - got : CHUNK;
-        int r = -1;
-        if (sd_lock()) {
-            r = read(fd, s_buf + got, want);
-            sd_unlock();
-        }
-        if (r <= 0) break;
-        got += r;
+    if (stat(path, &st) != 0 || st.st_size < 64) { sd_unlock(); goto out; }
+    /* un module décodé pèse à peu près son fichier (les échantillons IT
+     * compressés jusqu'au double) : refus d'emblée si cela ne peut pas tenir */
+    if (st.st_size > MAX_BYTES || (size_t)st.st_size > heap_caps_get_free_size(MALLOC_CAP_SPIRAM)) {
+        sd_unlock();
+        err = MP_ERR_TOO_BIG;
+        goto out;
     }
-    if (got == size) { err = MP_OK; s_buf_len = size; }
+    int r = xmp_load_module(s_ctx, path);
+    sd_unlock();
+    if (r == 0) err = MP_OK;
+    else err = r == -XMP_ERROR_SYSTEM ? MP_ERR_MEM : MP_ERR_FORMAT;
+    if (r != 0) ESP_LOGW(TAG, "%s : erreur libxmp %d, PSRAM libre %u (plus grand bloc %u)", f->name, r,
+                         (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
 out:
-    if (fd >= 0 && sd_lock()) { close(fd); sd_unlock(); }
-    if (err != MP_OK && s_buf) { heap_caps_free(s_buf); s_buf = NULL; }
     s_load_err = err;
     xTaskNotifyGive(s_task);
     vTaskDelete(NULL);
@@ -329,7 +318,8 @@ static bool load(xmp_context ctx, int idx)
     s_last_row = s_last_pos = -1;
 
     ulTaskNotifyTake(pdTRUE, 0);
-    if (xTaskCreatePinnedToCore(loader_task, "modload", 3072, (void *)f, 5, NULL, tskNO_AFFINITY) != pdPASS) {
+    s_ctx = ctx;
+    if (xTaskCreatePinnedToCore(loader_task, "modload", 6144, (void *)f, 5, NULL, tskNO_AFFINITY) != pdPASS) {
         publish_err(MP_ERR_MEM);
         return false;
     }
@@ -338,10 +328,6 @@ static bool load(xmp_context ctx, int idx)
         if (s_req < 0 && !s_skip && !s_quit) publish_err(s_load_err);   /* sinon : abandonné pour un autre */
         return false;
     }
-    int r = xmp_load_module_from_memory(ctx, s_buf, s_buf_len);
-    heap_caps_free(s_buf);                    /* libxmp a recopié ce qu'il garde */
-    s_buf = NULL;
-    if (r < 0) { publish_err(r == -XMP_ERROR_SYSTEM ? MP_ERR_MEM : MP_ERR_FORMAT); return false; }
     if (xmp_start_player(ctx, MP_RATE, XMP_FORMAT_MONO) < 0) {
         xmp_release_module(ctx);
         publish_err(MP_ERR_MEM);
