@@ -2,6 +2,20 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.6.0 — 2026-12-02
+
+- New **Modules** app: plays tracker music (.mod, .xm, .s3m, .it) from the `MODS` folder of the
+  SD card with libxmp-lite 4.6.3 (MIT, `components/libxmp_lite/`). The whole module is loaded
+  into PSRAM (every libxmp allocation is forced there), then mixed in mono at 32 kHz by a task
+  with its stack in PSRAM; the card is read by a short-lived loader task with an internal stack,
+  in 32 KB chunks, releasing the card between chunks.
+- Three visuals drawn by one object (DRAW_MAIN, culled to the render strip, 30 fps): per-channel
+  VU bars with peaks and the name of the instrument just struck, a 24-band mirrored spectrum
+  (512-point FFT), and a tracker pattern view of 4 channels. Tap the visual to switch.
+- Previous / play-pause / next, modes whole list looping / repeat one / shuffle, list of modules
+  with their internal titles. Playback continues with the screen off and after leaving the app.
+  Guide: `docs/fr/modules.md`, `docs/en/modules.md`.
+
 ## 0.5.7 — 2026-12-02
 
 - SD card: the card stays powered while it rests between accesses (FAT unmounted, SPI bus
