@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.5.7 — 2026-12-02
+
+- SD card: the card stays powered while it rests between accesses (FAT unmounted, SPI bus
+  released, CS held high). Since 0.2.45 its rail was cut after 30 s idle while the LoRa radio
+  kept driving the shared SPI bus, which half-powers the card through MOSI/SCK: a known way to
+  corrupt a card (Seb's card lost its partition table). The idle drain that motivated the
+  cut-off was in fact the SD_DET line, fixed in 0.2.50. The rail is still cut when the card is
+  removed or ejected.
+
 ## 0.5.4 — 2026-11-30
 
 - MeshCore, Radio tab: new "Receive gain" setting (Normal / Boosted). Boosted (SX1262 register
