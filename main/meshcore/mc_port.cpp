@@ -205,6 +205,7 @@ static bool offq_dirty(void);
 void TWatchBoard::reboot()
 {
     if (offq_dirty()) offq_save();
+    mch_save_now();                     /* état lu des 30 dernières secondes */
     radio_driver.stop();
     esp_restart();
 }
@@ -563,7 +564,7 @@ static void import_queue(void)
         uint32_t ts;
         if (!mc_frame_info(f, len, &kind, &ts)) continue;
         uint32_t k = mc_fnv32(f, (size_t)len);
-        if (mch_has_qkey(k)) continue;
+        if (mch_has_qkey(k, ts)) continue;
         bool v3 = f[0] == 16 || f[0] == 17;
         int at = v3 ? 4 : 1;                        /* clé du contact ou n° de canal */
         memset(&m, 0, sizeof m);
