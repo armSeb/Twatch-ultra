@@ -14,6 +14,32 @@ All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
   holds is skipped too. Messages are still delivered to the app as before.
 - MeshCore: a reboot requested by the companion app now saves the history first (read state
   from the last 30 seconds was lost).
+## 0.6.2 — 2026-12-02
+
+- Modules: libxmp now decodes the module straight from the SD card (in the short-lived loader
+  task, internal stack, card held during the load) instead of first copying the whole file into
+  PSRAM. Peak memory is about halved, and the over-cautious "file × 3 must fit in the largest
+  free PSRAM block" rule is gone: a 2.3 MB module was refused as "too big" depending on PSRAM
+  fragmentation. Only a module larger than the free PSRAM is refused up front; otherwise libxmp
+  reports a real out-of-memory.
+
+## 0.6.1 — 2026-12-02
+
+- Modules: a long file name in the list no longer wraps onto the title (labels kept to one
+  line, cut with an ellipsis).
+
+## 0.6.0 — 2026-12-02
+
+- New **Modules** app: plays tracker music (.mod, .xm, .s3m, .it) from the `MODS` folder of the
+  SD card with libxmp-lite 4.6.3 (MIT, `components/libxmp_lite/`). The whole module is loaded
+  into PSRAM (every libxmp allocation is forced there), then mixed in mono at 32 kHz by a task
+  with its stack in PSRAM; the card is read by a short-lived loader task with an internal stack.
+- Three visuals drawn by one object (DRAW_MAIN, culled to the render strip, 30 fps): per-channel
+  VU bars with peaks and the name of the instrument just struck, a 24-band mirrored spectrum
+  (512-point FFT), and a tracker pattern view of 4 channels. Tap the visual to switch.
+- Previous / play-pause / next, modes whole list looping / repeat one / shuffle, list of modules
+  with their internal titles. Playback continues with the screen off and after leaving the app.
+  Guide: `docs/fr/modules.md`, `docs/en/modules.md`.
 
 ## 0.5.7 — 2026-12-02
 

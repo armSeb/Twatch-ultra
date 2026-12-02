@@ -53,7 +53,8 @@ corners)*
   OpenWebRX+ receivers over Wi-Fi on the watch speaker — [guide](docs/en/webrx.md)),
   **Radio** (web radios: MP3, AAC/HE-AAC, playlists, song titles — [guide](docs/en/radio.md)),
   **Recorder** (records the microphone to the SD card as WAV, even with the screen off, and plays
-  back — [guide](docs/en/recorder.md)),
+  back — [guide](docs/en/recorder.md)), **Modules** (plays .mod, .xm, .s3m and .it tracker music
+  from the SD card with per-channel, spectrum and pattern visuals — [guide](docs/en/modules.md)),
   **Tone** (repeater access tone), **Mouse** (Bluetooth touchpad, clicker and media remote —
   [guide](docs/en/mouse.md)). An open app stays put: the screen turns off on it and wakes
   back to it. A small app framework lets you add one in a single file.
@@ -202,6 +203,7 @@ More: [building, flashing and tests](docs/en/building.md).
 | WebRX (OpenWebRX client) | [docs/en/webrx.md](docs/en/webrx.md) | [docs/fr/webrx.md](docs/fr/webrx.md) |
 | Radio (web radios) | [docs/en/radio.md](docs/en/radio.md) | [docs/fr/radio.md](docs/fr/radio.md) |
 | Recorder (voice recorder) | [docs/en/recorder.md](docs/en/recorder.md) | [docs/fr/recorder.md](docs/fr/recorder.md) |
+| Modules (tracker music player) | [docs/en/modules.md](docs/en/modules.md) | [docs/fr/modules.md](docs/fr/modules.md) |
 | Púca (virtual pet) | [docs/en/puca.md](docs/en/puca.md) | [docs/fr/puca.md](docs/fr/puca.md) |
 | Demo "Tír na nÓg" | [docs/en/demo.md](docs/en/demo.md) | [docs/fr/demo.md](docs/fr/demo.md) |
 | Soar (flying game) | [docs/en/flight.md](docs/en/flight.md) | [docs/fr/flight.md](docs/fr/flight.md) |

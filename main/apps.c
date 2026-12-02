@@ -22,6 +22,7 @@ extern const app_t app_mesh;
 extern const app_t app_gps;
 extern const app_t app_map;
 extern const app_t app_rec;
+extern const app_t app_mod;
 
 const app_t *const g_apps[] = {
     &app_mesh,
@@ -30,6 +31,7 @@ const app_t *const g_apps[] = {
     &app_chrono,
     &app_timer,
     &app_rec,
+    &app_mod,
     &app_steps,
     &app_puca,
     &app_demo,
