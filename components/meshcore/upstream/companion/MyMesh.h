@@ -148,6 +148,12 @@ public:
     else memset(send_scope.key, 0, sizeof(send_scope.key));
   }
   void twatchScopeEnd() { send_scope = _tw_saved_scope; }
+  // twatch : accusé attendu d'un message privé envoyé par la montre ; comme
+  // ceux de l'app, un accusé reçu en inondation fait renvoyer notre chemin
+  // retour au contact (sinon il ne l'apprend jamais et inonde ses accusés)
+  void twatchExpectAck(uint32_t ack, ContactInfo *c);
+  // twatch : chemin oublié (retour à l'inondation), enregistré comme CMD_RESET_PATH
+  void twatchResetPath(ContactInfo &c);
   // twatch : empreinte du dernier paquet envoyé en inondation
   const uint8_t *twatchLastFloodHash() const { return _tw_flood_hash; }
   void enterCLIRescue();
@@ -329,6 +335,9 @@ private:
   #define EXPECTED_ACK_TABLE_SIZE 8
   AckTableEntry expected_ack_table[EXPECTED_ACK_TABLE_SIZE]; // circular table
   int next_ack_idx;
+  #define TW_ACK_TABLE_SIZE 8
+  struct { uint32_t ack; ContactInfo* contact; } _tw_acks[TW_ACK_TABLE_SIZE];   // twatch
+  int _tw_ack_idx;   // twatch
 
   #define ADVERT_PATH_TABLE_SIZE   16
   AdvertPath advert_paths[ADVERT_PATH_TABLE_SIZE]; // circular table
