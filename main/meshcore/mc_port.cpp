@@ -951,7 +951,7 @@ static bool dm_attempt(pend_t &p)
      * (l'app iPhone fait de même) */
     if (p.attempt > 0 && p.attempt + 1 == p.tries && c->out_path_len != OUT_PATH_UNKNOWN) {
         ESP_LOGI(TAG, "envoi : chemin direct sans réponse, inondation");
-        s_mesh->resetPathTo(*c);
+        s_mesh->twatchResetPath(*c);
     }
     uint32_t ack = 0, est = 0;
     s_mesh->twatchScopeBegin();
@@ -959,6 +959,7 @@ static bool dm_attempt(pend_t &p)
     s_mesh->twatchScopeEnd();
     if (r == MSG_SEND_FAILED) { ESP_LOGW(TAG, "envoi : file radio pleine"); return false; }
     p.acks[p.attempt] = ack;
+    s_mesh->twatchExpectAck(ack, c);
     p.sent_us = esp_timer_get_time();
     p.deadline_us = p.sent_us + (int64_t)(est + ACK_MARGIN_MS) * 1000;
     ESP_LOGI(TAG, "privé : tentative %u/%u (%s), accusé attendu sous %lu ms", p.attempt + 1, p.tries,
