@@ -179,3 +179,7 @@ size_t SPIFFSFS::usedBytes()
 }  // namespace fs
 
 fs::SPIFFSFS SPIFFS("/mc");
+
+/* montage de la FAT interne pour le reste du firmware (voix…), sous
+ * fat_mount_lock() ; sans effet si MeshCore l'a déjà montée */
+extern "C" bool mc_fs_mount(void) { return SPIFFS.begin(true); }

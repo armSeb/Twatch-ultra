@@ -27,6 +27,7 @@
 #include "power.h"
 #include "board.h"
 #include "task_psram.h"
+#include "voice.h"
 #include "driver/i2s_pdm.h"
 #include "driver/gpio.h"
 #include "esp_vfs_fat.h"
@@ -417,6 +418,7 @@ bool rec_active(void) { return s_state != REC_IDLE; }
 esp_err_t rec_start(bool hq)
 {
     if (s_state != REC_IDLE) return ESP_ERR_INVALID_STATE;
+    if (voice_busy()) { s_err = REC_ERR_BUSY; return ESP_ERR_INVALID_STATE; }   /* micro pris par la voix */
     if (s_play) {
         rec_play_stop();
         for (int i = 0; i < 100 && s_play; i++) vTaskDelay(pdMS_TO_TICKS(20));
