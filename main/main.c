@@ -20,6 +20,7 @@
 #include "lvgl.h"
 
 #include "app_events.h"
+#include "voice.h"
 #include "settings.h"
 #include "gnss.h"
 #include "sound.h"
@@ -417,6 +418,7 @@ void app_main(void)
 #if !TW_DIAG_BLE_ONLY
     ESP_ERROR_CHECK(display_init());
     ui_init();
+    voice_button_init();                /* bouton BOOT : lancer une appli à la voix */
 #else
     ESP_LOGW(TAG, "DIAGNOSTIC : BLE seul, écran non initialisé");
 #endif

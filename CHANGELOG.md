@@ -2,6 +2,16 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.7.0 — 2026-12-04
+
+- New **Voice** app: press BOOT (bottom-left button), even with the screen off, and say an app's
+  name to open it. Works in French (any language) because it matches your own recorded samples
+  (MFCC features + DTW) instead of a language model: teach each name twice in *Voice › Teach
+  the names*. Uncertain matches ask "Open X?". Nothing listens at rest; all processing and
+  samples live in PSRAM, samples are stored in `/mc/voice.bin` and loaded only in the app.
+  The BOOT button wakes the watch from light sleep. See docs/fr/voice.md.
+- Recorder: refuses to start while Voice is listening (shared microphone).
+
 ## 0.6.4 — 2026-12-02
 
 - Modules: a paused module no longer stays in PSRAM after leaving the app. The decoded module

@@ -9,6 +9,24 @@
 typedef struct { const char *fr, *en; } tr_t;
 
 static const tr_t EN[] = {
+    /* Voix (lancement d'appli à la voix) */
+    { "Apprenez d'abord le nom des applis", "First teach the app names" },
+    { "Micro pris par le magnétophone", "Mic in use by the recorder" },
+    { "Micro indisponible", "Mic unavailable" },
+    { "Un instant…", "One moment…" },
+    { "Pas sûr. Toucher le micro pour redire", "Not sure. Tap the mic to say it again" },
+    { "Ouvrir « %s » ?", "Open \"%s\"?" },
+    { "Pas compris. Toucher le micro pour redire", "Didn't get it. Tap the mic to say it again" },
+    { "Enregistrement impossible", "Could not save" },
+    { "Encore une fois (%d/%d)", "Once more (%d/%d)" },
+    { "Appris", "Learned" },
+    { "Dites « %s » (%d/%d)", "Say \"%s\" (%d/%d)" },
+    { "Parlez…", "Speak…" },
+    { "Rien entendu. Toucher le micro", "Heard nothing. Tap the mic" },
+    { "Oublié. Toucher le micro pour réapprendre", "Forgotten. Tap the mic to teach again" },
+    { "Oublier « %s » ?", "Forget \"%s\"?" },
+    { "Toucher le micro ou appuyer sur BOOT", "Tap the mic or press BOOT" },
+    { "Apprendre les noms", "Teach the names" },
     /* énergie (AXP2101) */
     { "En charge · USB %.2f V", "Charging · USB %.2f V" },
     { "Secteur · pas de charge", "USB · not charging" },
