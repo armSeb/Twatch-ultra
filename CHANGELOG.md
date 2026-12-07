@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.7.3 — 2026-12-07
+
+- MeshCore: up to 500 contacts (was 350), the most the companion protocol can announce to the
+  app (one byte, halved). When full, turn on "overwrite oldest" in the app's auto-add settings:
+  the non-favourite contact heard longest ago is replaced.
+- MeshCore app on the watch: the list still builds 40 rows at a time ("Show more"); search now
+  covers all 500 contacts.
+
 ## 0.7.2 — 2026-12-07
 
 - MeshCore: much faster sync when the iPhone app connects over Bluetooth (contacts, channels,

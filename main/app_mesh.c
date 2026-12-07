@@ -49,7 +49,7 @@
 
 #define EV_NEW     1
 #define ROWS_STEP  40           /* lignes construites d'un coup (« Afficher plus ») */
-#define ROWS_MAX   400
+#define ROWS_MAX   500      /* = MAX_CONTACTS (meshcore_defs.cmake) : recherche sur tous ; affichage par ROWS_STEP */
 #define PAGE       20           /* bulles chargées d'un coup */
 #define BUBBLES_MAX 200         /* objets LVGL bornés dans une conversation */
 #define SLIDE_MS   200
