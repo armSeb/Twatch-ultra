@@ -458,6 +458,12 @@ ContactInfo*  MyMesh::processAck(const uint8_t *data) {
       return expected_ack_table[i].contact;
     }
   }
+  for (int i = 0; i < TW_ACK_TABLE_SIZE; i++) {   // twatch : envois de la montre
+    if (_tw_acks[i].ack && memcmp(data, &_tw_acks[i].ack, 4) == 0) {
+      _tw_acks[i].ack = 0;
+      return _tw_acks[i].contact;
+    }
+  }
   return checkConnectionsAck(data);
 }
 
@@ -934,6 +940,8 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   app_target_ver = 0;
   clearPendingReqs();
   next_ack_idx = 0;
+  memset(_tw_acks, 0, sizeof(_tw_acks));   // twatch
+  _tw_ack_idx = 0;
   sign_data = NULL;
   dirty_contacts_expiry = 0;
   memset(advert_paths, 0, sizeof(advert_paths));
@@ -2479,6 +2487,18 @@ bool MyMesh::advert() {
   } else {
     return false;
   }
+}
+
+void MyMesh::twatchExpectAck(uint32_t ack, ContactInfo *c) {
+  if (!ack || !c) return;
+  _tw_acks[_tw_ack_idx].ack = ack;
+  _tw_acks[_tw_ack_idx].contact = c;
+  _tw_ack_idx = (_tw_ack_idx + 1) % TW_ACK_TABLE_SIZE;
+}
+
+void MyMesh::twatchResetPath(ContactInfo &c) {
+  resetPathTo(c);
+  dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
 }
 
 // twatch : comme CMD_SEND_SELF_ADVERT

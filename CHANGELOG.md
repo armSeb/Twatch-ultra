@@ -2,6 +2,16 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.7.1 — 2026-12-07
+
+- MeshCore: private messages sent from the watch now get the same path handling as those sent
+  from the iPhone app. Their acknowledgements were not registered with MeshCore, so when the
+  contact answered by flood (it had no path back to us, or a stale one), the watch never sent
+  it its return path: the contact kept flooding or using a dead route, and direct messages
+  through a repeater could fail. The watch now sends the return path like the app does.
+- MeshCore: when the last attempt falls back to flood, the forgotten path is now saved (like
+  the app's "reset path"), so a dead route doesn't come back after a reboot.
+
 ## 0.7.0 — 2026-12-04
 
 - New **Voice** app: press BOOT (bottom-left button), even with the screen off, and say an app's
