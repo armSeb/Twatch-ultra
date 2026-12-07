@@ -126,9 +126,10 @@ static volatile bool s_mc_on;           /* MeshCore actif : visible pour l'app *
  * la montre, pour qu'elle réponde comme un vrai compagnon. L'appli n'est
  * lancée que ponctuellement (l'écran affiche les messages) ; à son départ,
  * retour aux paramètres éco d'ANCS et au light sleep. */
-#define MC_ITVL_MIN     12      /* 15 ms */
-#define MC_ITVL_MAX     24      /* 30 ms */
+#define MC_ITVL_REQ     12      /* 15 ms demandés (min = max : permis par Apple à 15 ms) */
+#define MC_ITVL_MAX     24      /* 30 ms : accepté si iOS ne donne pas mieux */
 #define MC_RETRY_MS     2000
+#define MC_MBUF_RESERVE 6       /* tampons msys laissés libres pendant une rafale */
 static bool s_mc_fast;                  /* lien rapide + verrous tenus (tâche hôte) */
 static volatile bool s_ui_fast;         /* écran Lecture affiché : lien rapide aussi */
 static struct ble_npl_event s_ev_uifast;
@@ -185,6 +186,9 @@ bool ble_mc_notify(const uint8_t *buf, size_t len)
         ESP_LOGW(TAG, "trame MeshCore de %u o > MTU %u", (unsigned)len, ble_att_mtu(conn));
         return true;
     }
+    /* rafale de synchro : garde des tampons pour ANCS et les réponses
+     * aux écritures de l'app */
+    if (os_msys_num_free() < MC_MBUF_RESERVE) return false;
     struct os_mbuf *om = ble_hs_mbuf_from_flat(buf, len);
     if (!om) return false;                  /* plus de tampons : réessai plus tard */
     return ble_gatts_notify_custom(conn, s_nus_tx_handle, om) == 0;
@@ -461,7 +465,7 @@ static uint32_t eco_backoff_ms(void)
 static void mc_request_fast(void)
 {
     struct ble_gap_upd_params up = {
-        .itvl_min = MC_ITVL_MIN, .itvl_max = MC_ITVL_MAX, .latency = 0,
+        .itvl_min = MC_ITVL_REQ, .itvl_max = MC_ITVL_REQ, .latency = 0,
         .supervision_timeout = 400, .min_ce_len = 0, .max_ce_len = 0,
     };
     int rc = ble_gap_update_params(s_conn, &up);
@@ -477,7 +481,14 @@ static void mc_set_fast(bool on)
     s_mc_fast = on;
     power_hold_nosleep(on);
     power_hold_cpu_floor(on);
+    /* synchro avec l'app : PHY 2M et paquets longs (une trame de 185 o par
+     * paquet radio au lieu de 7 morceaux de 27 o) ; retour au 1M ensuite,
+     * meilleure portée pour ANCS */
+    uint8_t phy = on ? BLE_GAP_LE_PHY_2M_MASK : BLE_GAP_LE_PHY_1M_MASK;
+    int prc = ble_gap_set_prefered_le_phy(s_conn, phy, phy, BLE_GAP_LE_PHY_CODED_ANY);
     if (on) {
+        int drc = ble_gap_set_data_len(s_conn, 251, 2120);
+        ESP_LOGI(TAG, "appli MeshCore : PHY 2M rc=%d, DLE 251 rc=%d", prc, drc);
         ble_npl_callout_stop(&s_co_eco);
         mc_request_fast();
         ble_npl_callout_reset(&s_co_mc, ble_npl_time_ms_to_ticks32(MC_RETRY_MS));
@@ -885,6 +896,11 @@ static int gap_event(struct ble_gap_event *event, void *arg)
 
     case BLE_GAP_EVENT_MTU:
         ESP_LOGI(TAG, "MTU=%d", event->mtu.value);
+        return 0;
+
+    case BLE_GAP_EVENT_PHY_UPDATE_COMPLETE:
+        ble_diag("PHY tx %u rx %u (st %d)", event->phy_updated.tx_phy, event->phy_updated.rx_phy,
+                 event->phy_updated.status);
         return 0;
 
     case BLE_GAP_EVENT_ADV_COMPLETE:
