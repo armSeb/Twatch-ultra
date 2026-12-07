@@ -55,7 +55,7 @@ arrondis de la dalle)*
   rouvre), *Lampe*, *Pas*, **Analyseur Wi-Fi**, **WebRX** (écoute de vos récepteurs
   OpenWebRX / OpenWebRX+ par Wi-Fi sur le haut-parleur — [guide](docs/fr/webrx.md)),
   **Radio** (webradios : MP3, AAC/HE-AAC, listes de lecture, titres —
-  [guide](docs/fr/radio.md)), **Magnéto** (enregistre le micro sur la carte SD en WAV, même
+  [guide](docs/fr/radio.md)), **Voix** (bouton BOOT, puis le nom d'une appli : elle s'ouvre ; noms appris avec votre voix, en français — [guide](docs/fr/voice.md)), **Magnéto** (enregistre le micro sur la carte SD en WAV, même
   écran éteint, et relit — [guide](docs/fr/recorder.md)), **Modules** (musiques tracker .mod, .xm,
   .s3m et .it depuis la carte SD, avec visuels par canal, spectre et motif — [guide](docs/fr/modules.md)), **Tone** (tonalité d'accès aux relais), **Souris** (pavé
   tactile, télécommande de présentation et multimédia en Bluetooth —
@@ -211,6 +211,7 @@ Plus de détails : [compilation, flashage et tests](docs/fr/building.md).
 | WebRX (client OpenWebRX) | [docs/fr/webrx.md](docs/fr/webrx.md) | [docs/en/webrx.md](docs/en/webrx.md) |
 | Radio (webradios) | [docs/fr/radio.md](docs/fr/radio.md) | [docs/en/radio.md](docs/en/radio.md) |
 | Magnéto (enregistreur) | [docs/fr/recorder.md](docs/fr/recorder.md) | [docs/en/recorder.md](docs/en/recorder.md) |
+| Voix (lancer une appli par son nom) | [docs/fr/voice.md](docs/fr/voice.md) | [docs/en/voice.md](docs/en/voice.md) |
 | Modules (lecteur de musiques tracker) | [docs/fr/modules.md](docs/fr/modules.md) | [docs/en/modules.md](docs/en/modules.md) |
 | Púca (animal virtuel) | [docs/fr/puca.md](docs/fr/puca.md) | [docs/en/puca.md](docs/en/puca.md) |
 | Démo « Tír na nÓg » | [docs/fr/demo.md](docs/fr/demo.md) | [docs/en/demo.md](docs/en/demo.md) |

@@ -52,7 +52,7 @@ corners)*
   reopens), *Torch*, *Steps*, **Wi-Fi analyzer**, **WebRX** (listen to your OpenWebRX /
   OpenWebRX+ receivers over Wi-Fi on the watch speaker — [guide](docs/en/webrx.md)),
   **Radio** (web radios: MP3, AAC/HE-AAC, playlists, song titles — [guide](docs/en/radio.md)),
-  **Recorder** (records the microphone to the SD card as WAV, even with the screen off, and plays
+  **Voice** (BOOT button, then an app's name opens it; names taught with your own voice, any language — [guide](docs/en/voice.md)), **Recorder** (records the microphone to the SD card as WAV, even with the screen off, and plays
   back — [guide](docs/en/recorder.md)), **Modules** (plays .mod, .xm, .s3m and .it tracker music
   from the SD card with per-channel, spectrum and pattern visuals — [guide](docs/en/modules.md)),
   **Tone** (repeater access tone), **Mouse** (Bluetooth touchpad, clicker and media remote —
@@ -203,6 +203,7 @@ More: [building, flashing and tests](docs/en/building.md).
 | WebRX (OpenWebRX client) | [docs/en/webrx.md](docs/en/webrx.md) | [docs/fr/webrx.md](docs/fr/webrx.md) |
 | Radio (web radios) | [docs/en/radio.md](docs/en/radio.md) | [docs/fr/radio.md](docs/fr/radio.md) |
 | Recorder (voice recorder) | [docs/en/recorder.md](docs/en/recorder.md) | [docs/fr/recorder.md](docs/fr/recorder.md) |
+| Voice (launch an app by name) | [docs/en/voice.md](docs/en/voice.md) | [docs/fr/voice.md](docs/fr/voice.md) |
 | Modules (tracker music player) | [docs/en/modules.md](docs/en/modules.md) | [docs/fr/modules.md](docs/fr/modules.md) |
 | Púca (virtual pet) | [docs/en/puca.md](docs/en/puca.md) | [docs/fr/puca.md](docs/fr/puca.md) |
 | Demo "Tír na nÓg" | [docs/en/demo.md](docs/en/demo.md) | [docs/fr/demo.md](docs/fr/demo.md) |

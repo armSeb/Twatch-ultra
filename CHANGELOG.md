@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
-## 0.6.5 — 2026-12-03
+## 0.7.1 — 2026-12-07
 
 - MeshCore: private messages sent from the watch now get the same path handling as those sent
   from the iPhone app. Their acknowledgements were not registered with MeshCore, so when the
@@ -11,6 +11,16 @@ All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
   through a repeater could fail. The watch now sends the return path like the app does.
 - MeshCore: when the last attempt falls back to flood, the forgotten path is now saved (like
   the app's "reset path"), so a dead route doesn't come back after a reboot.
+
+## 0.7.0 — 2026-12-04
+
+- New **Voice** app: press BOOT (bottom-left button), even with the screen off, and say an app's
+  name to open it. Works in French (any language) because it matches your own recorded samples
+  (MFCC features + DTW) instead of a language model: teach each name twice in *Voice › Teach
+  the names*. Uncertain matches ask "Open X?". Nothing listens at rest; all processing and
+  samples live in PSRAM, samples are stored in `/mc/voice.bin` and loaded only in the app.
+  The BOOT button wakes the watch from light sleep. See docs/fr/voice.md.
+- Recorder: refuses to start while Voice is listening (shared microphone).
 
 ## 0.6.4 — 2026-12-02
 
