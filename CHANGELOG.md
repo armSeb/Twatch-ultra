@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.8.1 — 2026-12-07
+
+- MeshCore conversations: tap a received message to open its card, like in the iPhone app:
+  sender, time, hops, signal (SNR) and region (found from the packet's transport code among
+  the watch's regions; known for the last 48 messages received since start-up). "Reply" opens
+  the keyboard; on a channel `@[their name] ` is already written (added to the draft if there
+  is one). Tap outside, swipe down or the button closes the card.
+
 ## 0.8.0 — 2026-12-07
 
 - MeshCore alerts: a private message, or a mention `@[your node name]` on a channel or a room,

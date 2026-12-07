@@ -40,6 +40,16 @@ bool mc_region_of(const uint8_t peer[MC_PEER_LEN], char out[MC_REGION_NAME]);
 void mc_region_set(const uint8_t peer[MC_PEER_LEN], const char *name);   /* NULL : défaut */
 /* tâche mesh : clé de la région du canal ; false : défaut du nœud */
 bool mc_region_key_of(const uint8_t peer[MC_PEER_LEN], uint8_t key[16]);
+bool mc_region_key_named(const char *name, uint8_t key[16]);   /* SHA-256 de « #nom », 16 octets */
+
+/* région d'un message reçu (fiche d'un message), retrouvée par son code de
+ * transport parmi les régions de la liste ; gardée en RAM pour les derniers
+ * messages seulement (pas après un redémarrage) */
+enum { MC_RGN_UNKNOWN = 0,   /* message trop ancien : pas noté */
+       MC_RGN_NONE,          /* sans région (inondation globale) */
+       MC_RGN_NAMED,         /* name rempli */
+       MC_RGN_OTHER };       /* région absente de la liste de la montre */
+int  mc_msg_region(uint32_t seq, char name[MC_REGION_NAME]);
 
 /* découverte (mc_port.cpp) : requête « régions » aux répéteurs joignables
  * en direct (chemin connu du contact, ou chemin de sa dernière annonce

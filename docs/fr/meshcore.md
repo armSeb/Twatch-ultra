@@ -125,6 +125,12 @@ l'app iPhone restent dans l'app. La montre a donc les siens :
 La clé d'une région est calculée comme sur les répéteurs (SHA-256 de « #nom »). Les régions
 privées ($) ne sont pas gérées. Les messages privés gardent la région par défaut.
 
+**Fiche d'un message** : toucher un message reçu ouvre sa fiche, comme dans l'app iPhone :
+expéditeur, heure, sauts, signal (SNR) et région (retrouvée parmi les régions de la montre ;
+connue pour les 48 derniers messages reçus depuis le démarrage). **Répondre** ouvre le clavier ;
+sur un canal, `@[son nom] ` est déjà écrit (ajouté au brouillon s'il y en a un) et la personne
+reçoit une mention. Toucher à côté, glisser vers le bas ou le bouton ferme la fiche.
+
 ### Alertes : messages privés et mentions
 
 Un **message privé**, ou une **mention** de votre nœud sur un canal ou un salon (`@[nom du

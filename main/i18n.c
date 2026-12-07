@@ -73,6 +73,13 @@ static const tr_t EN[] = {
     /* notifications, appel */
     { "Effacer", "Clear" },
     { "Ouvrir", "Open" },
+    { "Heure", "Time" },
+    { "Direct", "Direct" },
+    { "Sauts", "Hops" },
+    { "Signal (SNR)", "Signal (SNR)" },
+    { "Aucune", "None" },
+    { "Inconnue", "Unknown" },
+    { "Répondre", "Reply" },
     { "Message privé", "Private message" },
     { "+ %d autre message", "+ %d more message" },
     { "+ %d autres messages", "+ %d more messages" },

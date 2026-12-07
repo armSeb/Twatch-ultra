@@ -446,6 +446,7 @@ static void channel_peer(const ChannelDetails &ch, uint8_t out[MC_PEER_LEN])
 }
 
 static void alert(const mc_msg_t &m, uint8_t why);
+static void note_region(const mc_msg_t &m, const mesh::Packet *pkt);
 
 class WatchListener : public MyMesh::Listener {
 public:
@@ -464,6 +465,7 @@ public:
         mch_add(&m, true);
         /* salon (room server) : chaque message de chacun ; on ne prévient
          * que si l'on y est mentionné */
+        note_region(m, pkt);
         alert(m, from.type == ADV_TYPE_ROOM ? 0 : MC_ALERT_DM);
     }
     void onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails &ch, const char *text) override
@@ -476,6 +478,7 @@ public:
         mc_copy_utf8(m.from, sizeof m.from, ch.name, sizeof ch.name);
         mc_copy_utf8(m.text, sizeof m.text, text, SIZE_MAX);
         mch_add(&m, true);
+        note_region(m, pkt);
         alert(m, 0);
     }
     void onOfflineFrameQueued(const uint8_t *frame, int len) override { mch_frame_queued(frame, len); }
@@ -524,6 +527,56 @@ static int64_t s_offq_dirty_at;
 static volatile mc_alert_cb_t s_alert_cb;
 
 void mc_set_alert_cb(mc_alert_cb_t cb) { s_alert_cb = cb; }
+
+/* région des messages reçus (fiche d'un message) : les derniers seulement */
+#define RGN_N 48
+typedef struct { uint32_t seq; uint8_t st; char name[MC_REGION_NAME]; } rx_rgn_t;
+EXT_RAM_BSS_ATTR static rx_rgn_t s_rgn[RGN_N];
+static int s_rgn_head;
+static portMUX_TYPE s_rgn_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static void note_region(const mc_msg_t &m, const mesh::Packet *pkt)
+{
+    if (!m.seq) return;
+    static rx_rgn_t r;                                  /* tâche mesh seule */
+    memset(&r, 0, sizeof r);
+    r.seq = m.seq;
+    r.st = MC_RGN_NONE;
+    if (pkt->hasTransportCodes() && pkt->transport_codes[0]) {
+        r.st = MC_RGN_OTHER;
+        static char names[MC_REGION_MAX][MC_REGION_NAME];
+        int n = mc_region_list(names, MC_REGION_MAX);
+        TransportKey k;
+        for (int i = 0; i < n; i++) {
+            if (!mc_region_key_named(names[i], k.key)) continue;
+            if (k.calcTransportCode(pkt) != pkt->transport_codes[0]) continue;
+            r.st = MC_RGN_NAMED;
+            memcpy(r.name, names[i], MC_REGION_NAME);
+            break;
+        }
+    }
+    portENTER_CRITICAL(&s_rgn_mux);
+    s_rgn[s_rgn_head] = r;
+    s_rgn_head = (s_rgn_head + 1) % RGN_N;
+    portEXIT_CRITICAL(&s_rgn_mux);
+}
+
+int mc_msg_region(uint32_t seq, char name[MC_REGION_NAME])
+{
+    int st = MC_RGN_UNKNOWN;
+    name[0] = 0;
+    if (!seq) return st;
+    portENTER_CRITICAL(&s_rgn_mux);
+    for (int i = 0; i < RGN_N; i++) {
+        if (s_rgn[i].seq != seq) continue;
+        st = s_rgn[i].st;
+        memcpy(name, s_rgn[i].name, MC_REGION_NAME);
+        name[MC_REGION_NAME - 1] = 0;
+        break;
+    }
+    portEXIT_CRITICAL(&s_rgn_mux);
+    return st;
+}
 
 /* tâche mesh, juste après mch_add (m.seq attribué) */
 static void alert(const mc_msg_t &m, uint8_t why)

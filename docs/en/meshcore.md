@@ -118,6 +118,12 @@ the app. So the watch has its own:
 A region's key is computed as on repeaters (SHA-256 of "#name"). Private regions ($) are not
 handled. Direct messages keep the default region.
 
+**Message card**: tap a received message to open its card, like in the iPhone app: sender,
+time, hops, signal (SNR) and region (matched against the watch's regions; known for the last 48
+messages received since start-up). **Reply** opens the keyboard; on a channel `@[their name] `
+is already written (added to the draft if there is one) and they get a mention. Tap outside,
+swipe down or the button closes the card.
+
 ### Alerts: private messages and mentions
 
 A **private message**, or a **mention** of your node on a channel or a room (`@[node name]`, as
