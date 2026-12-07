@@ -2,6 +2,26 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.7.3 — 2026-12-07
+
+- MeshCore: up to 500 contacts (was 350), the most the companion protocol can announce to the
+  app (one byte, halved). When full, turn on "overwrite oldest" in the app's auto-add settings:
+  the non-favourite contact heard longest ago is replaced.
+- MeshCore app on the watch: the list still builds 40 rows at a time ("Show more"); search now
+  covers all 500 contacts.
+
+## 0.7.2 — 2026-12-07
+
+- MeshCore: much faster sync when the iPhone app connects over Bluetooth (contacts, channels,
+  waiting messages). Notifications to the app were spaced 60 ms apart (like the original ESP32
+  firmware) and each reply waited for the next 20 ms tick: now replies go out at once and in a
+  row, as fast as the Bluetooth stack accepts them, like the nRF52 firmware.
+- While the app is connected: 15 ms connection interval requested (was 15-30 ms), 2M PHY and
+  long packets (one frame per radio packet instead of seven 27-byte pieces). Back to 1M PHY
+  when the app leaves, for range with ANCS.
+- While frames flow with the app, the CPU runs at full speed without light sleep (released
+  1.5 s after the last exchange).
+
 ## 0.7.1 — 2026-12-07
 
 - MeshCore: private messages sent from the watch now get the same path handling as those sent

@@ -87,6 +87,8 @@ CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
 # Mémoire de la pile hôte en PSRAM : la RAM interne reste au contrôleur,
 # au Wi-Fi et aux tampons DMA de l'écran
 CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+# rafales de notifications vers l'app MeshCore (synchro) : 24 tampons au lieu de 12
+CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=24
 
 # ---------- Confidentialité (RPA) ----------
 # Résolution des RPA de l'iPhone par la liste de résolution du CONTRÔLEUR

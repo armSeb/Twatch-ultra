@@ -31,6 +31,7 @@ extern "C" {
 #include "settings.h"
 #include "gnss.h"
 #include "app_events.h"
+#include "power.h"
 }
 
 static const char *TAG = "mesh";
@@ -45,6 +46,8 @@ static const char *TAG = "mesh";
 static TaskHandle_t s_task;
 static volatile bool s_run;
 static int64_t s_busy_until;
+static volatile int64_t s_ble_burst_at;  /* dernier échange avec l'app Bluetooth (synchro) */
+#define BURST_HOLD_US  1500000  /* échanges récents : CPU au max, sans light sleep */
 
 static void wake_task(void)
 {
@@ -335,10 +338,11 @@ public:
         }
         if (!up[active] && up[!active]) active = (uint8_t)!active;
         int64_t now = esp_timer_get_time();
-        /* envois : Bluetooth une notification tous les 60 ms au plus, comme
-         * l'original (iOS perd des notifications envoyées en rafale) ; TCP
-         * plusieurs trames d'affilée */
-        for (int k = 0; k < 4 && n; k++) {
+        /* envois : tout ce que la pile Bluetooth accepte d'affilée, comme le
+         * firmware nRF52 (la couche liaison est fiable, les notifications ne
+         * se perdent pas). Plus de tampons : pause courte, puis on reprend. */
+        tx_stall = false;
+        for (int k = 0; k < TXQ && n; k++) {
             txf_t &f = q[head];
             if (f.epoch != epoch[f.dst] || !up[f.dst]) { pop(); continue; }
             if (f.dst == SRC_TCP) {
@@ -346,10 +350,14 @@ public:
                 pop();
                 continue;
             }
-            if (now - last_tx < 60000) break;
-            if (ble_mc_notify(f.buf, f.len)) pop();
-            last_tx = now;                              /* échec (mbufs) : on réessaie */
-            break;
+            if (now < retry_at) { tx_stall = true; break; }
+            if (!ble_mc_notify(f.buf, f.len)) {         /* mbufs épuisés : on réessaie */
+                retry_at = now + BLE_RETRY_US;
+                tx_stall = true;
+                break;
+            }
+            pop();
+            s_ble_burst_at = now;
         }
         if (n) s_busy_until = now + 100000;
         static frame_t fr;
@@ -366,12 +374,15 @@ public:
         return 0;
     }
     bool pending() const { return n > 0; }
+    bool stalled() const { return tx_stall; }
 private:
+    static const int64_t BLE_RETRY_US = 8000;
     typedef struct { uint8_t dst, epoch, len; uint8_t buf[MC_FRAME_MAX]; } txf_t;
     static const int TXQ = 16;
     txf_t q[TXQ];
     int head = 0, n = 0;
-    int64_t last_tx = 0;
+    int64_t retry_at = 0;
+    bool tx_stall = false;
     bool enabled = false, was[2] = { false, false };
     uint8_t epoch[2] = { 0, 0 };
     uint8_t active = SRC_BLE;
@@ -405,7 +416,11 @@ static bool push_rx(QueueHandle_t q, const uint8_t *buf, size_t len)
     return true;
 }
 
-extern "C" bool mc_ble_rx(const uint8_t *buf, size_t len) { return push_rx(s_ble_rxq, buf, len); }
+extern "C" bool mc_ble_rx(const uint8_t *buf, size_t len)
+{
+    s_ble_burst_at = esp_timer_get_time();
+    return push_rx(s_ble_rxq, buf, len);
+}
 
 extern "C" void mc_tcp_link(bool up)
 {
@@ -1222,10 +1237,13 @@ extern "C" bool mc_send_advert(bool flood)
     return post_req(r);
 }
 
+static bool s_burst_held;
+
 static void mesh_task(void *arg)
 {
     radio_driver.start();
     int64_t beat = esp_timer_get_time();
+    int spins = 0;
     while (s_run) {
         if (esp_timer_get_time() - beat > 120000000) {     /* toutes les 2 min : marge de pile, RAM */
             beat = esp_timer_get_time();
@@ -1259,8 +1277,20 @@ static void mesh_task(void *arg)
         bool busy = now < s_busy_until || s_mesh->hasPendingWork() || s_ble->pending() ||
                     (s_cmdq && uxQueueMessagesWaiting(s_cmdq)) ||
                     !sx_tx_idle() || (s_rxq && uxQueueMessagesWaiting(s_rxq));
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(busy ? BUSY_TICK_MS : IDLE_TICK_MS));
+        /* synchro avec l'app : CPU au max tant que les trames circulent */
+        bool burst = s_link && now - s_ble_burst_at < BURST_HOLD_US;
+        if (burst != s_burst_held) { s_burst_held = burst; power_hold_active(burst); }
+        /* réponse prête ou commande en attente : on enchaîne sans attendre
+         * le tick (une trame par tour sinon, 20 ms chacune) */
+        if ((s_ble->pending() && !s_ble->stalled()) ||
+            (s_ble_rxq && uxQueueMessagesWaiting(s_ble_rxq)) ||
+            (s_tcp_rxq && uxQueueMessagesWaiting(s_tcp_rxq))) {
+            if (++spins < 64) { taskYIELD(); continue; }  /* garde-fou : laisse vivre le cœur 0 */
+        }
+        spins = 0;
+        ulTaskNotifyTake(pdTRUE, s_ble->stalled() ? 1 : pdMS_TO_TICKS(busy ? BUSY_TICK_MS : IDLE_TICK_MS));
     }
+    if (s_burst_held) { s_burst_held = false; power_hold_active(false); }
     s_mesh->twatchFlushContacts();          /* chemins appris dans les 5 dernières secondes */
     if (s_mesh->isOfflineQueueDirty()) offq_save();
     mch_save_now();
