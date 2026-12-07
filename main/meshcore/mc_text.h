@@ -25,6 +25,12 @@ bool mc_frame_info(const uint8_t *f, int len, uint8_t *kind, uint32_t *ts);
 /* message de canal « nom: texte » : copie le nom dans sender (vide sinon) et
  * renvoie le début du texte */
 const char *mc_split_sender(const char *text, char *sender, size_t cap);
+/* mention MeshCore : text contient « @[name] » (casse ASCII ignorée) ; name
+ * lu sur 32 octets au plus (nom du nœud, pas forcément terminé) */
+bool mc_text_mentions(const char *text, const char *name);
+/* « @[Seb] » → « @Seb » pour l'affichage ; out toujours terminé, sans
+ * caractère UTF-8 coupé */
+void mc_strip_mentions(const char *in, char *out, size_t cap);
 
 /* Archive sur la carte SD : un message = une ligne JSON complétée par des
  * espaces à MC_ARCH_REC octets (dernier : '\n'). Lisible sur PC (jq, éditeur),

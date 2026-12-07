@@ -46,6 +46,7 @@
 #include "netsvc.h"
 #include "ui_kit.h"
 #include "i18n.h"
+#include "mc_alert.h"
 #include "freertos/semphr.h"
 
 #ifndef TW_DIAG_BARE
@@ -154,6 +155,8 @@ static void handle_axp(void)
             display_glance_end();            /* comme un toucher : réveil complet */
         } else if (!display_is_on()) {
             wake_to_pending_or_home();
+        } else if (mc_alert_back()) {
+            lv_display_trigger_activity(NULL);   /* carte MeshCore fermée, écran gardé */
         } else if (!ui_is_home() && !ui_button_sleeps()) {
             ui_go_home();
             lv_display_trigger_activity(NULL);
@@ -249,6 +252,9 @@ static void handle_event(const app_event_t *ev)
         break;
     case EV_NOTIF:
         handle_notifs();
+        break;
+    case EV_MESH_ALERT:
+        mc_alert_on_event((uint32_t)ev->a, (uint8_t)ev->t);   /* n'allume pas l'écran */
         break;
     case EV_MOTION:
         /* poignet levé : comme un appui sur le bouton, écran éteint seulement */
@@ -430,6 +436,7 @@ void app_main(void)
     }
 #if !TW_DIAG_BARE
     gnss_init();                        /* GNSS s'il était allumé */
+    mc_alert_init();                    /* avant MeshCore : alertes privé / mention */
     if (settings_get()->meshcore && (pmode_get() != PMODE_NIGHT || settings_get()->night_lora) && mc_start() != ESP_OK) ESP_LOGE(TAG, "MeshCore indisponible");
     wifi_mgr_init();                    /* Wi-Fi global s'il était allumé (sauf batterie faible) */
 #endif

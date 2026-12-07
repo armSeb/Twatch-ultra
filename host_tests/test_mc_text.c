@@ -150,8 +150,39 @@ static void t_arch(void)
     CHECK(!strcmp(d.text, "\xF0\x9F\x98\x80 \xC3\xA9"));
 }
 
+static void t_mentions(void)
+{
+    CHECK(mc_text_mentions("Bob: salut @[Seb] !", "Seb"));
+    CHECK(mc_text_mentions("Bob: @[seb]", "Seb"));                 /* casse ignorée */
+    CHECK(!mc_text_mentions("Bob: @[Sebastien]", "Seb"));          /* autre nom */
+    CHECK(!mc_text_mentions("Bob: @[Se", "Seb"));                  /* coupé */
+    CHECK(!mc_text_mentions("Bob: Seb", "Seb"));
+    CHECK(!mc_text_mentions("Bob: @[Seb]", ""));
+    CHECK(mc_text_mentions("@[Ann] et @[Seb 🐙]", "Seb 🐙"));
+    char nm[32];
+    memset(nm, 'x', sizeof nm);                                    /* nom de 32 octets sans NUL */
+    char t[64] = "@[";
+    memcpy(t + 2, nm, 32);
+    strcpy(t + 34, "]");
+    CHECK(mc_text_mentions(t, nm));
+
+    char o[16];
+    mc_strip_mentions("hi @[Seb] ok", o, sizeof o);
+    CHECK(!strcmp(o, "hi @Seb ok"));
+    mc_strip_mentions("@[x", o, sizeof o);                         /* sans fin : gardé */
+    CHECK(!strcmp(o, "@[x"));
+    mc_strip_mentions("abcdefghijklmn\xC3\xA9", o, sizeof o);      /* « é » ne tient pas */
+    CHECK(!strcmp(o, "abcdefghijklmn"));
+    mc_strip_mentions("abcdefghijk @[Seb]", o, sizeof o);          /* mention coupée */
+    CHECK(strlen(o) < sizeof o && !strncmp(o, "abcdefghijk @Se", 15));
+    char z[1];
+    mc_strip_mentions("abc", z, sizeof z);
+    CHECK(z[0] == 0);
+}
+
 int main(void)
 {
+    t_mentions();
     t_arch();
     t_copy();
     t_sort();

@@ -100,6 +100,58 @@ const char *mc_split_sender(const char *text, char *sender, size_t cap)
     return c + 2;
 }
 
+/* ------------------------------------------------------------------ mentions */
+static int lower_ascii(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+
+bool mc_text_mentions(const char *text, const char *name)
+{
+    size_t n = name ? strnlen(name, 32) : 0;
+    if (!text || n == 0) return false;
+    for (const char *p = strstr(text, "@["); p; p = strstr(p + 2, "@[")) {
+        const char *q = p + 2;
+        size_t i = 0;
+        while (i < n && q[i] && lower_ascii((unsigned char)q[i]) == lower_ascii((unsigned char)name[i])) i++;
+        if (i == n && q[n] == ']') return true;
+    }
+    return false;
+}
+
+void mc_strip_mentions(const char *in, char *out, size_t cap)
+{
+    if (!cap) return;
+    size_t o = 0;
+    while (*in) {
+        const char *src = in;
+        size_t len = 1;
+        bool mention = false;
+        if (in[0] == '@' && in[1] == '[') {
+            const char *end = strchr(in + 2, ']');
+            if (end && end - in <= 34) { mention = true; src = in + 2; len = (size_t)(end - src); }
+        }
+        if (mention) {
+            if (o + 1 >= cap) break;
+            out[o++] = '@';
+            out[o] = 0;
+            mc_copy_utf8(out + o, cap - o, src, len);
+            size_t w = strlen(out + o);
+            o += w;
+            if (w < len) break;                     /* plus de place */
+            in = src + len + 1;
+        } else {
+            /* un caractère UTF-8 entier, ou rien */
+            unsigned char b = (unsigned char)*in;
+            len = b < 0x80 ? 1 : (b & 0xE0) == 0xC0 ? 2 : (b & 0xF0) == 0xE0 ? 3 : (b & 0xF8) == 0xF0 ? 4 : 1;
+            size_t k = 0;
+            while (k < len && in[k]) k++;
+            if (o + k >= cap) break;
+            memcpy(out + o, in, k);
+            o += k;
+            in += k;
+        }
+    }
+    out[o] = 0;
+}
+
 /* ------------------------------------------------------------------ archive JSON */
 #include <stdio.h>
 #include <stdlib.h>

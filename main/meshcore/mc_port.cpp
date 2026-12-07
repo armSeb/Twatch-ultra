@@ -445,6 +445,8 @@ static void channel_peer(const ChannelDetails &ch, uint8_t out[MC_PEER_LEN])
     mc_channel_peer(ch.channel.secret, sizeof ch.channel.secret, out);
 }
 
+static void alert(const mc_msg_t &m, uint8_t why);
+
 class WatchListener : public MyMesh::Listener {
 public:
     void onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t txt_type,
@@ -460,6 +462,9 @@ public:
         mc_copy_utf8(m.from, sizeof m.from, from.name, sizeof from.name);
         mc_copy_utf8(m.text, sizeof m.text, text, SIZE_MAX);
         mch_add(&m, true);
+        /* salon (room server) : chaque message de chacun ; on ne prévient
+         * que si l'on y est mentionné */
+        alert(m, from.type == ADV_TYPE_ROOM ? 0 : MC_ALERT_DM);
     }
     void onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails &ch, const char *text) override
     {
@@ -471,6 +476,7 @@ public:
         mc_copy_utf8(m.from, sizeof m.from, ch.name, sizeof ch.name);
         mc_copy_utf8(m.text, sizeof m.text, text, SIZE_MAX);
         mch_add(&m, true);
+        alert(m, 0);
     }
     void onOfflineFrameQueued(const uint8_t *frame, int len) override { mch_frame_queued(frame, len); }
     void onOfflineFrameSynced(const uint8_t *frame, int len) override { mch_frame_synced(frame, len); }
@@ -513,6 +519,20 @@ static Companion *s_ble;
 static WatchListener s_listener;
 static StdRNG s_fast_rng;
 static int64_t s_offq_dirty_at;
+
+/* ================================================================== alertes */
+static volatile mc_alert_cb_t s_alert_cb;
+
+void mc_set_alert_cb(mc_alert_cb_t cb) { s_alert_cb = cb; }
+
+/* tâche mesh, juste après mch_add (m.seq attribué) */
+static void alert(const mc_msg_t &m, uint8_t why)
+{
+    mc_alert_cb_t cb = s_alert_cb;
+    if (!cb || !m.seq || s_link || s_tcp_link) return;      /* app branchée : l'iPhone prévient */
+    if (!why && mc_text_mentions(m.text, s_mesh->getNodePrefs()->node_name)) why = MC_ALERT_MENTION;
+    if (why) cb(m.seq, why);
+}
 
 static portMUX_TYPE s_st_mux = portMUX_INITIALIZER_UNLOCKED;
 static mc_status_t s_st;

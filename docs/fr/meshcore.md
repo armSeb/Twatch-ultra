@@ -125,6 +125,24 @@ l'app iPhone restent dans l'app. La montre a donc les siens :
 La clé d'une région est calculée comme sur les répéteurs (SHA-256 de « #nom »). Les régions
 privées ($) ne sont pas gérées. Les messages privés gardent la région par défaut.
 
+### Alertes : messages privés et mentions
+
+Un **message privé**, ou une **mention** de votre nœud sur un canal ou un salon (`@[nom du
+nœud]`, comme l'insère l'app MeshCore), fait vibrer la montre avec un motif à part : **bref,
+bref, long** (les notifications de l'iPhone font deux coups égaux).
+
+- L'écran ne s'allume pas. Au prochain allumage (bouton, poignet, double tap), une **carte**
+  plein écran montre l'expéditeur en grand, le canal pour une mention, l'heure et le message.
+- **Toucher** la carte (ou « Ouvrir ») ouvre la conversation dans l'app MeshCore. **Glisser**
+  dans n'importe quel sens, ou le **bouton**, la ferme. Une carte vue (écran éteint ensuite)
+  ne revient pas ; un message lu entre-temps, sur la montre ou dans l'app iPhone, non plus.
+- Écran déjà allumé : la carte glisse par-dessus tout de suite. Dans l'app MeshCore : un
+  simple tapotement. Pendant un jeu ou un appel : la carte attend le prochain allumage.
+- Pas de vibration en mode **Nuit**, en **Ne pas déranger** ou vibreur coupé ; une seule
+  vibration toutes les 8 s pour une rafale.
+- Rien tant que l'app MeshCore de l'iPhone est **connectée** : l'iPhone prévient lui-même.
+- Réglage : Réglages › MeshCore › **Alerte messages** (activé par défaut).
+
 ### Lu et non lu
 
 - Ouvrir une conversation sur la montre la marque **lue**.
@@ -198,5 +216,4 @@ alimentées tirent le bus vers le bas et la radio ne répond plus (détails dans
 
 ## Pas encore
 
-Alertes de message (bandeau et vibration), saisie prédictive en T9, réception basse
-consommation.
+Saisie prédictive en T9, réception basse consommation.

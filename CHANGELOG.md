@@ -2,6 +2,20 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.8.0 — 2026-12-07
+
+- MeshCore alerts: a private message, or a mention `@[your node name]` on a channel or a room,
+  makes the watch vibrate with its own pattern (short, short, long), different from iPhone
+  notifications. The screen stays off; the next time it lights up (button, wrist, double tap)
+  a full-screen card shows the sender and the message in large text. Tap opens the
+  conversation in the MeshCore app; swipe or the button dismisses it. A message already read
+  (on the watch or in the iPhone app) is not shown. Screen already on: the card slides in.
+- No vibration in Night mode, Do not disturb, or with vibration off; one vibration at most
+  every 8 s for a burst. Nothing while the iPhone MeshCore app is connected (the iPhone
+  notifies). In the MeshCore app itself: a short tap only. Games and calls are not covered:
+  the card waits for the next wake.
+- Setting: MeshCore > "Message alerts" (on by default).
+
 ## 0.7.3 — 2026-12-07
 
 - MeshCore: up to 500 contacts (was 350), the most the companion protocol can announce to the

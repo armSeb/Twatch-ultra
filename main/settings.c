@@ -27,6 +27,7 @@ static settings_t s_set = {
     .night_to = 7,
     .night_lora = true,
     .eco_auto = true,
+    .mesh_alert = true,
 };
 
 void settings_load(void)
@@ -73,6 +74,7 @@ void settings_load(void)
     if (nvs_get_u8(h, "nfrom", &u8) == ESP_OK && u8 <= 23) s_set.night_from = u8;
     if (nvs_get_u8(h, "nto", &u8) == ESP_OK && u8 <= 23) s_set.night_to = u8;
     if (nvs_get_u8(h, "nlora", &u8) == ESP_OK) s_set.night_lora = u8;
+    if (nvs_get_u8(h, "malrt", &u8) == ESP_OK) s_set.mesh_alert = u8;
     if (nvs_get_u8(h, "eauto", &u8) == ESP_OK) s_set.eco_auto = u8;
     nvs_close(h);
     ESP_LOGI(TAG, "lum=%u veille=%us vib=%d bt=%d tz=%+d min", s_set.brightness,
@@ -123,6 +125,7 @@ void settings_save(void)
     nvs_set_u8(h, "nto", s_set.night_to);
     nvs_set_u8(h, "nlora", s_set.night_lora);
     nvs_set_u8(h, "eauto", s_set.eco_auto);
+    nvs_set_u8(h, "malrt", s_set.mesh_alert);
     nvs_commit(h);
     nvs_close(h);
 }

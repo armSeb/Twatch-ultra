@@ -1192,6 +1192,37 @@ static void tick_cb(lv_timer_t *t)
 /* appelé par la tâche mesh : on ne touche pas à LVGL ici */
 static void on_msg(const mc_msg_t *m) { app_post_event(&app_mesh, EV_NEW); }
 
+/* ------------------------------------------------------------------ ouverture directe */
+/* carte d'alerte (mc_alert.c) : ouvrir l'app sur une conversation */
+static mc_conv_t s_want;
+static bool s_want_set;
+
+static void want_apply(void)
+{
+    if (!s_want_set || !v_list) return;
+    s_want_set = false;
+    compose_close(false);               /* clavier ouvert (recherche…) : refermé */
+    if (r_panel) reg_close(false);
+    m_tab = s_want.kind == MC_CONV_CHANNEL ? TAB_CHANNELS : TAB_CONTACTS;
+    m_rep = false;
+    m_query[0] = 0;
+    if (c_panel) close_conv(false);
+    else rebuild(true);
+    open_conv(&s_want);
+}
+
+void app_mesh_open_conv(uint8_t kind, const uint8_t peer[MC_PEER_LEN], const char *name)
+{
+    memset(&s_want, 0, sizeof s_want);
+    s_want.kind = kind;
+    memcpy(s_want.peer, peer, MC_PEER_LEN);
+    snprintf(s_want.name, sizeof s_want.name, "%s", name);
+    s_want.hops = MC_HOPS_NA;
+    s_want_set = true;
+    if (app_is_open(&app_mesh) && v_list) want_apply();
+    else app_open(&app_mesh);           /* create() ou on_show() l'appliquent */
+}
+
 /* ------------------------------------------------------------------ cycle de vie */
 static void create(lv_obj_t *scr)
 {
@@ -1300,6 +1331,7 @@ static void create(lv_obj_t *scr)
     v_limit = ROWS_STEP;
     rebuild(true);
     v_tmr = lv_timer_create(tick_cb, 2000, NULL);
+    want_apply();
 }
 
 static void destroy(void)
@@ -1326,6 +1358,7 @@ static void on_show(void)
     mc_conv_refresh();
     if (c_open) conv_append_new();
     rebuild(false);
+    want_apply();
 }
 
 static void on_hide(void) { if (v_tmr) lv_timer_pause(v_tmr); }
