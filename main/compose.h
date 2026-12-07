@@ -37,6 +37,10 @@ typedef bool (*compose_send_cb_t)(const char *utf8, void *ud);
  * longueur maximale du texte en octets UTF-8 ; flags : COMPOSE_* */
 void compose_open(lv_obj_t *scr, const char *title, uint32_t draft_id, int max_bytes,
                   unsigned flags, compose_send_cb_t cb, void *ud);
+/* avant compose_open (même draft_id) : ajoute prefix au brouillon, ou le
+ * remplace s'il n'y en a pas (répondre à quelqu'un : « @[Alice] ») ; sans
+ * effet si le brouillon contient déjà prefix ou si cela ne tient pas */
+void compose_prefill(uint32_t draft_id, const char *prefix);
 bool compose_is_open(void);
 void compose_close(bool anim);
 bool compose_on_back(void);          /* bouton retour : ferme d'abord le panneau ouvert */

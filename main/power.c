@@ -357,6 +357,7 @@ uint32_t power_handle_irq(void)
 const uint16_t VIB_SHORT[] = { 40, 0 };
 const uint16_t VIB_NOTIF[] = { 90, 110, 90, 0 };
 const uint16_t VIB_CALL[]  = { 450, 300, 450, 300, 450, 0 };
+const uint16_t VIB_MESH[]  = { 60, 90, 60, 90, 300, 0 };   /* ti-ti-taaa : MeshCore, pas l'iPhone */
 
 static esp_timer_handle_t s_vib_timer;
 static const uint16_t *s_vib_pat;

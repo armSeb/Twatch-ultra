@@ -13,6 +13,7 @@
 #include "esp_log.h"
 #include "nvs.h"
 #include "mbedtls/sha256.h"
+#include <stdio.h>
 #include "mc_region.h"
 
 #define CHAN_MAX 16
@@ -203,9 +204,15 @@ void mc_region_set(const uint8_t peer[MC_PEER_LEN], const char *name)
 
 bool mc_region_key_of(const uint8_t peer[MC_PEER_LEN], uint8_t key[16])
 {
+    char nm[MC_REGION_NAME];
+    return mc_region_of(peer, nm) && mc_region_key_named(nm, key);
+}
+
+bool mc_region_key_named(const char *name, uint8_t key[16])
+{
     char nm[MC_REGION_NAME + 1];
     nm[0] = '#';
-    if (!mc_region_of(peer, nm + 1)) return false;
+    snprintf(nm + 1, sizeof nm - 1, "%s", name);
     uint8_t h[32];
     if (mbedtls_sha256((const unsigned char *)nm, strlen(nm), h, 0) != 0) return false;
     memcpy(key, h, 16);

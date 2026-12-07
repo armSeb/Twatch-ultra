@@ -44,6 +44,7 @@
 #include "i18n.h"
 #include "app.h"
 #include "pmode.h"
+#include "mc_alert.h"
 
 #define ANIM_MS UI_ANIM_MS
 
@@ -85,7 +86,7 @@ static lv_obj_t *b_card, *b_icon, *b_app, *b_title, *b_msg;
 static lv_timer_t *b_timer;
 static uint32_t b_hash;
 static void banner_hide(bool anim);
-static lv_obj_t *m_sw_nwake, *m_sw_tap, *m_sw_steps, *m_sw_wrist, *m_sw_mesh, *m_sw_ant;
+static lv_obj_t *m_sw_nwake, *m_sw_tap, *m_sw_steps, *m_sw_wrist, *m_sw_mesh, *m_sw_ant, *m_sw_malert;
 static lv_obj_t *m_bm_wsens, *m_sw_glance, *m_bm_gpct, *m_bm_gdur, *m_bm_wpwr;
 static lv_obj_t *m_bm_mtry, *m_bm_kbl, *m_bm_kbm, *m_bm_wmode;
 static const uint8_t GPCT_VALUES[] = { 10, 25, 50 };
@@ -1184,6 +1185,12 @@ static void menu_ant_confirm_cb(bool ok, void *ud)
     if (ok) ant_set(true);
 }
 
+static void menu_malert_cb(lv_event_t *ev)
+{
+    settings_get()->mesh_alert = lv_obj_has_state(m_sw_malert, LV_STATE_CHECKED);
+    settings_save();
+}
+
 /* passer sur l'antenne externe se confirme : émettre sans antenne
  * branchée sur l'USB-C peut abîmer l'émetteur */
 static void menu_ant_cb(lv_event_t *ev)
@@ -2225,6 +2232,7 @@ static void build_menu(void)
     col = mk_page(SCR_SET_MESH, _("MeshCore"));
     m_sw_mesh = mk_switch_row(col, _("MeshCore"), _("Radio LoRa, app MeshCore"), menu_mesh_cb);
     m_sw_ant = mk_switch_row(col, _("Antenne externe"), _("Sur le connecteur USB-C"), menu_ant_cb);
+    m_sw_malert = mk_switch_row(col, _("Alerte messages"), _("Privés et mentions @"), menu_malert_cb);
     lv_obj_t *mn2 = mk_label(col, &font_small, C_DIM,
                              _("Fréquence, débit et puissance se règlent depuis l'app MeshCore de l'iPhone."));
     lv_label_set_long_mode(mn2, LV_LABEL_LONG_WRAP);
@@ -2602,6 +2610,7 @@ static void menu_sync_from_settings(void)
     lv_obj_set_state(m_sw_wrist, LV_STATE_CHECKED, st->wrist_wake);
     lv_obj_set_state(m_sw_mesh, LV_STATE_CHECKED, st->meshcore);
     lv_obj_set_state(m_sw_ant, LV_STATE_CHECKED, st->lora_ext_ant);
+    lv_obj_set_state(m_sw_malert, LV_STATE_CHECKED, st->mesh_alert);
     lv_buttonmatrix_set_button_ctrl(m_bm_wmode, st->wifi_ap ? 1 : 0, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_buttonmatrix_set_button_ctrl(m_bm_wpwr, st->wifi_pwr <= 3 ? st->wifi_pwr : 3, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_buttonmatrix_set_button_ctrl(m_bm_mtry, st->mesh_tries >= 1 && st->mesh_tries <= 5 ? st->mesh_tries - 1 : 2,
@@ -4301,7 +4310,7 @@ static void release_menu(void)
     }
     /* plus aucun pointeur vers des objets détruits */
     m_slider = m_sw_vib = m_sw_bt = m_sw_tap = m_sw_nwake = m_bm_tmo = m_bm_face = m_bm_lang = NULL;
-    m_sw_steps = m_sw_wrist = m_sw_mesh = m_sw_ant = NULL;
+    m_sw_steps = m_sw_wrist = m_sw_mesh = m_sw_ant = m_sw_malert = NULL;
     m_bm_wsens = m_sw_glance = m_bm_gpct = m_bm_gdur = m_bm_wpwr = m_bm_wmode = NULL;
     m_bt_info = m_confirm = m_sd_info = m_sd_btn = m_sd_share = NULL;
     m_sw_wifi = m_wifi_info = m_wifi_nets = m_wifi_retry = m_sw_wlow = m_sw_wnob = NULL;
@@ -4339,6 +4348,7 @@ static void release_group(int g)
 void ui_release_idle(void)
 {
     banner_hide(false);
+    mc_alert_on_sleep();                 /* carte MeshCore vue : retirée */
     ble_set_ui_fast(false);              /* écran éteint : retour au lien économe */
     /* l'app reste construite écran éteint : on lui dit qu'elle n'est plus
      * visible (Wi-Fi, timers d'affichage…) ; ui_on_wake() la réveille */
@@ -4398,6 +4408,7 @@ uint32_t ui_timeout_ms(void)
      * court du réglage ne vaut que pour le cadran et les notifications */
     const uint32_t use = base > 60000 ? base : 60000;
     if (ota_active()) return 10u * 60 * 1000;   /* écran allumé pendant la mise à jour */
+    if (mc_alert_visible()) return base > 15000 ? base : 15000;   /* le temps de lire */
     if (is_menu_group(s_cur)) return s_cur == SCR_SET_BT || s_cur == SCR_PAIR ? 90000 : use;
     switch (s_cur) {
     case SCR_APP:
@@ -4426,6 +4437,13 @@ void ui_on_wake(void)
     }
     if (s_cur == SCR_POWER) power_refresh();
     if (s_cur == SCR_MEDIA && s_scr[SCR_MEDIA]) { media_refresh(true); ble_set_ui_fast(true); }
+    mc_alert_on_wake();                  /* message MeshCore reçu écran éteint */
+}
+
+bool ui_quiet(void)
+{
+    if (s_cur == SCR_CALL || s_cur == SCR_PAIR || ota_active()) return true;
+    return s_cur == SCR_APP && s_app_cur && s_app_cur->no_interrupt && s_app_cur->no_interrupt();
 }
 
 bool ui_on_notif(notif_entry_t *e, bool alert)
@@ -4460,6 +4478,7 @@ bool ui_on_notif(notif_entry_t *e, bool alert)
     }
 
     bool vib = settings_get()->vibrate && !(e->n.flags & ANCS_FLAG_SILENT);
+    mc_alert_hide();                     /* carte MeshCore : la notif de l'iPhone passe devant */
     if (e->n.category == ANCS_CAT_INCOMING_CALL) {
         banner_hide(false);
         if (s_cur != SCR_CALL) c_return = (s_cur == SCR_APP || s_cur == SCR_LIST || s_cur == SCR_MEDIA) ? s_cur : SCR_WATCH;

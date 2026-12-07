@@ -101,6 +101,14 @@ uint32_t mc_history_last_seq(void);             /* change à chaque message ou c
 typedef void (*mc_msg_cb_t)(const mc_msg_t *m);
 void mc_set_msg_cb(mc_msg_cb_t cb);
 
+/* Alerte (mc_alert du côté app) : appelé par la tâche mesh pour un message
+ * reçu qui nous concerne, privé ou mention « @[nom du nœud] » sur un canal
+ * ou un salon (room server). Pas d'alerte tant que l'app MeshCore est
+ * branchée : l'iPhone prévient lui-même. À brancher sur app_post. */
+enum { MC_ALERT_DM = 1, MC_ALERT_MENTION = 2 };
+typedef void (*mc_alert_cb_t)(uint32_t seq, uint8_t why);
+void mc_set_alert_cb(mc_alert_cb_t cb);
+
 /* ---- conversations (onglets Contacts et Canaux) ---- */
 typedef struct {
     uint8_t  kind;

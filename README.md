@@ -80,7 +80,8 @@ corners)*
 - **MeshCore** on the LoRa radio (SX1262), EU/UK Narrow preset by default. The official
   MeshCore iPhone app connects over Bluetooth as a companion and sets the radio; the watch
   shows the latest messages, emoji included, and messages read on the watch are still
-  delivered to the app. Built-in or external antenna — [guide](docs/en/meshcore.md).
+  delivered to the app. Own vibration and a card at wake for a private message or a mention.
+  Built-in or external antenna — [guide](docs/en/meshcore.md).
 - **GPS** (u-blox M10 GNSS): fix, position, satellites per constellation and signal, position
   in MeshCore adverts (can be turned off). Off, it draws nothing — [guide](docs/en/gps.md).
 - **Maps**: offline OpenStreetMap tiles from the SD card (MCLite / T-Deck layout), GPS position
@@ -96,7 +97,7 @@ corners)*
 - Every peripheral the firmware does not use (GNSS, NFC, LoRa, SD card, speaker amplifier)
   has its power rail switched off.
 
-**In progress**: MeshCore message alerts, history on the SD card, low-power LoRa receive.
+**In progress**: low-power LoRa receive.
 
 ---
 

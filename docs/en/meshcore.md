@@ -118,6 +118,30 @@ the app. So the watch has its own:
 A region's key is computed as on repeaters (SHA-256 of "#name"). Private regions ($) are not
 handled. Direct messages keep the default region.
 
+**Message card**: tap a received message to open its card, like in the iPhone app: sender,
+time, hops, signal (SNR) and region (matched against the watch's regions; known for the last 48
+messages received since start-up). **Reply** opens the keyboard; on a channel `@[their name] `
+is already written (added to the draft if there is one) and they get a mention. Tap outside,
+swipe down or the button closes the card.
+
+### Alerts: private messages and mentions
+
+A **private message**, or a **mention** of your node on a channel or a room (`@[node name]`, as
+the MeshCore app inserts it), makes the watch vibrate with its own pattern: **short, short,
+long** (iPhone notifications are two equal pulses).
+
+- The screen stays off. The next time it lights up (button, wrist, double tap), a full-screen
+  **card** shows the sender in large text, the channel for a mention, the time and the message.
+- **Tap** the card (or "Open") to open the conversation in the MeshCore app. **Swipe** in any
+  direction, or press the **button**, to dismiss it. A card that was seen (screen then off)
+  does not come back, nor does a message read meanwhile on the watch or in the iPhone app.
+- Screen already on: the card slides in at once. Inside the MeshCore app: a short tap only.
+  During a game or a call: the card waits for the next wake.
+- No vibration in **Night** mode, **Do not disturb** or with vibration off; one vibration at
+  most every 8 s for a burst.
+- Nothing while the iPhone MeshCore app is **connected**: the iPhone notifies.
+- Setting: Settings › MeshCore › **Message alerts** (on by default).
+
 ### Read and unread
 
 - Opening a conversation on the watch marks it **read**.
@@ -187,4 +211,4 @@ down and the radio does not answer (details in [hardware notes](hardware.md)).
 
 ## Not yet
 
-Message alerts (banner and vibration), predictive T9 input, low-power receive.
+Predictive T9 input, low-power receive.

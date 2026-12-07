@@ -29,6 +29,7 @@
  * droite choisit la région de ses envois.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "app.h"
@@ -549,6 +550,8 @@ static void track_refresh(void)
     }
 }
 
+static void write_open(const char *mention);
+
 static void bubble_cb(lv_event_t *e)
 {
     uint32_t seq = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
@@ -556,6 +559,167 @@ static void bubble_cb(lv_event_t *e)
     if (!mc_msg_get(seq, &m) || !(m.flags & MC_F_FAIL) || !(m.flags & MC_F_WATCH)) return;
     if (mc_resend(seq)) ui_toast(_("Nouvel essai"));
     else ui_toast(_("Radio LoRa indisponible"));
+}
+
+/* ------------------------------------------------------------------ fiche d'un message */
+/* Toucher un message reçu : fiche par-dessus la conversation (expéditeur,
+ * heure, sauts, signal, région) et « Répondre » (canal : « @[nom] » déjà
+ * écrit). Les infos vivent avec la bulle : messages relus de la carte SD
+ * compris (la région, elle, n'est connue que pour les derniers reçus). */
+typedef struct {
+    uint32_t seq, ts;
+    uint8_t  kind, hops;
+    int8_t   snr_q4;
+    char     who[MC_NAME_MAX];
+} binfo_t;
+
+static lv_obj_t *s_sheet, *s_sheet_card;
+
+static void sheet_deleted_cb(lv_anim_t *a)
+{
+    lv_obj_t *o = lv_anim_get_user_data(a);
+    if (o) lv_obj_delete(o);
+}
+
+static void sheet_anim_y(void *o, int32_t v) { lv_obj_set_style_translate_y(o, v, 0); }
+
+static void sheet_close(bool anim)
+{
+    if (!s_sheet) return;
+    lv_obj_t *bd = s_sheet, *card = s_sheet_card;
+    s_sheet = s_sheet_card = NULL;
+    lv_anim_delete(card, NULL);
+    if (!anim) { lv_obj_delete(bd); return; }
+    lv_obj_remove_flag(bd, LV_OBJ_FLAG_CLICKABLE);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, card);
+    lv_anim_set_user_data(&a, bd);
+    lv_anim_set_exec_cb(&a, sheet_anim_y);
+    lv_anim_set_values(&a, lv_obj_get_style_translate_y(card, 0), lv_obj_get_height(card) + UI_PAD_Y);
+    lv_anim_set_duration(&a, 160);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_in);
+    lv_anim_set_completed_cb(&a, sheet_deleted_cb);
+    lv_anim_start(&a);
+}
+
+static void sheet_bg_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_GESTURE) {
+        lv_indev_t *in = lv_indev_active();
+        if (!in || lv_indev_get_gesture_dir(in) != LV_DIR_BOTTOM) return;
+        lv_indev_wait_release(in);
+    }
+    sheet_close(true);
+}
+
+static void sheet_reply_cb(lv_event_t *e)
+{
+    binfo_t *bi = lv_event_get_user_data(e);
+    char who[MC_NAME_MAX];
+    bool chan = bi->kind == MC_CONV_CHANNEL;
+    snprintf(who, sizeof who, "%s", bi->who);
+    sheet_close(false);
+    write_open(chan && who[0] ? who : NULL);
+}
+
+static void sheet_row(lv_obj_t *card, const char *key, const char *val)
+{
+    lv_obj_t *r = ui_container(card);
+    lv_obj_set_size(r, lv_pct(100), lv_font_get_line_height(&font_text));
+    lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *k = ui_label(r, &font_text, C_DIM, key);
+    lv_obj_align(k, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_t *v = ui_label(r, &font_text, C_FG, "");
+    lv_label_set_long_mode(v, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(v, S(130), lv_font_get_line_height(&font_text));
+    lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_align(v, LV_ALIGN_RIGHT_MID, 0, 0);
+    emoji_label_set_text(v, val);
+}
+
+static void sheet_open(binfo_t *bi)
+{
+    if (!c_panel) return;
+    sheet_close(false);
+    bool chan = bi->kind == MC_CONV_CHANNEL;
+
+    s_sheet = ui_container(c_panel);
+    lv_obj_add_flag(s_sheet, LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_size(s_sheet, UI_W + 2 * UI_PAD_X, UI_H + 2 * UI_PAD_Y);
+    lv_obj_set_pos(s_sheet, -UI_PAD_X, -UI_PAD_Y);
+    lv_obj_set_style_bg_color(s_sheet, C_BG, 0);
+    lv_obj_set_style_bg_opa(s_sheet, LV_OPA_60, 0);
+    lv_obj_remove_flag(s_sheet, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(s_sheet, LV_OBJ_FLAG_GESTURE_BUBBLE);     /* glisser ↓ : fermer la fiche seulement */
+    lv_obj_add_flag(s_sheet, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_sheet, sheet_bg_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(s_sheet, sheet_bg_cb, LV_EVENT_GESTURE, NULL);
+
+    lv_obj_t *card = s_sheet_card = ui_container(s_sheet);
+    lv_obj_set_size(card, UI_W, LV_SIZE_CONTENT);
+    lv_obj_align(card, LV_ALIGN_BOTTOM_MID, 0, -UI_PAD_Y);
+    lv_obj_set_style_bg_color(card, lv_color_hex(0x22252C), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card, S(16), 0);
+    lv_obj_set_style_pad_hor(card, S(12), 0);
+    lv_obj_set_style_pad_top(card, S(10), 0);
+    lv_obj_set_style_pad_bottom(card, S(8), 0);
+    lv_obj_set_style_pad_row(card, S(6), 0);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_remove_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);                /* un toucher dedans ne ferme pas */
+
+    lv_obj_t *nm = ui_label(card, &font_title, chan ? name_color(bi->who) : C_FG, "");
+    lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(nm, lv_pct(100), lv_font_get_line_height(&font_title));
+    emoji_label_set_text(nm, bi->who[0] ? bi->who : c_conv.name);
+
+    char v[MC_REGION_NAME + 8];
+    fmt_stamp(bi->ts, v, sizeof v);
+    sheet_row(card, _("Heure"), v);
+    if (bi->hops == 0xFF || bi->hops == 0) snprintf(v, sizeof v, "%s", _("Direct"));
+    else snprintf(v, sizeof v, "%u", bi->hops);
+    sheet_row(card, _("Sauts"), v);
+    if (bi->snr_q4) {
+        int q = bi->snr_q4 * 25;                                   /* centièmes de dB */
+        snprintf(v, sizeof v, "%s%d%c%d dB", q < 0 ? "-" : "", abs(q) / 100,
+                 i18n_get() == LANG_FR ? ',' : '.', abs(q) % 100 / 10);
+        sheet_row(card, _("Signal (SNR)"), v);
+    }
+    char rn[MC_REGION_NAME];
+    int st = mc_msg_region(bi->seq, rn);
+    if (st != MC_RGN_UNKNOWN) {
+        if (st == MC_RGN_NAMED) snprintf(v, sizeof v, "%s", rn);
+        else snprintf(v, sizeof v, "%s", st == MC_RGN_NONE ? _("Aucune") : _("Inconnue"));
+        sheet_row(card, _("Région"), v);
+    }
+
+    lv_obj_t *b = ui_button(card, "", C_ACC, sheet_reply_cb, bi);
+    lv_obj_set_size(b, UI_W - S(70), S(46));
+    lv_obj_set_style_radius(b, S(23), 0);
+    lv_obj_set_style_margin_top(b, S(4), 0);
+    char rt[48];
+    snprintf(rt, sizeof rt, "%s  %s", LV_SYMBOL_EDIT, _("Répondre"));
+    lv_label_set_text(lv_obj_get_child(b, 0), rt);
+
+    lv_obj_update_layout(s_sheet);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, card);
+    lv_anim_set_exec_cb(&a, sheet_anim_y);
+    lv_anim_set_values(&a, lv_obj_get_height(card) + UI_PAD_Y, 0);
+    lv_anim_set_duration(&a, 200);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_start(&a);
+}
+
+static void info_cb(lv_event_t *e)
+{
+    binfo_t *bi = lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_DELETE) { lv_free(bi); return; }
+    if (bi) sheet_open(bi);
 }
 
 static void add_bubble(const mc_msg_t *m, bool at_top)
@@ -585,7 +749,7 @@ static void add_bubble(const mc_msg_t *m, bool at_top)
     }
 
     const char *text = m->text;
-    char who[MC_NAME_MAX];
+    char who[MC_NAME_MAX] = "";
     if (m->kind == MC_CONV_CHANNEL && !out) {
         text = mc_split_sender(m->text, who, sizeof who);
         if (who[0]) {
@@ -594,6 +758,20 @@ static void add_bubble(const mc_msg_t *m, bool at_top)
             lv_obj_set_style_max_width(h, UI_W * 82 / 100 - S(14), 0);
             emoji_label_set_text(h, who);
         }
+    }
+    binfo_t *bi = out ? NULL : lv_malloc(sizeof *bi);
+    if (bi) {                                   /* toucher : fiche du message, « Répondre » */
+        bi->seq = m->seq;
+        bi->ts = m->ts;
+        bi->kind = m->kind;
+        bi->hops = m->hops;
+        bi->snr_q4 = m->snr_q4;
+        snprintf(bi->who, sizeof bi->who, "%s", m->kind == MC_CONV_CHANNEL ? who : m->from);
+        if (m->kind == MC_CONV_CHANNEL && !who[0]) bi->who[0] = 0;
+        lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_color(c, lv_color_hex(0x2A2E36), LV_STATE_PRESSED);
+        lv_obj_add_event_cb(c, info_cb, LV_EVENT_CLICKED, bi);
+        lv_obj_add_event_cb(c, info_cb, LV_EVENT_DELETE, bi);
     }
     lv_obj_t *t = ui_label(c, &font_text, C_FG, "");
     lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
@@ -674,6 +852,7 @@ static void rebuild(bool force);
 static void close_conv(bool anim)
 {
     if (!c_panel) return;
+    sheet_close(false);
     lv_obj_t *p = c_panel;
     c_panel = c_list = c_more = c_chip = NULL;
     c_open = false;
@@ -706,7 +885,7 @@ static bool send_cb(const char *text, void *ud)
     return true;
 }
 
-static void write_cb(lv_event_t *e)
+static void write_open(const char *mention)
 {
     if (!c_open) return;
     if (!mc_running()) { ui_toast(_("MeshCore coupé")); return; }
@@ -715,8 +894,16 @@ static void write_cb(lv_event_t *e)
     uint8_t key[MC_PEER_LEN + 1];
     key[0] = c_conv.kind;
     memcpy(key + 1, c_conv.peer, MC_PEER_LEN);
-    compose_open(v_scr, title, mc_fnv32(key, sizeof key), mc_text_max(c_conv.kind), 0, send_cb, NULL);
+    uint32_t id = mc_fnv32(key, sizeof key);
+    if (mention && mention[0]) {
+        char pre[MC_NAME_MAX + 8];
+        snprintf(pre, sizeof pre, "@[%s] ", mention);
+        compose_prefill(id, pre);
+    }
+    compose_open(v_scr, title, id, mc_text_max(c_conv.kind), 0, send_cb, NULL);
 }
+
+static void write_cb(lv_event_t *e) { write_open(NULL); }
 
 static void open_conv(const mc_conv_t *cv)
 {
@@ -1192,6 +1379,37 @@ static void tick_cb(lv_timer_t *t)
 /* appelé par la tâche mesh : on ne touche pas à LVGL ici */
 static void on_msg(const mc_msg_t *m) { app_post_event(&app_mesh, EV_NEW); }
 
+/* ------------------------------------------------------------------ ouverture directe */
+/* carte d'alerte (mc_alert.c) : ouvrir l'app sur une conversation */
+static mc_conv_t s_want;
+static bool s_want_set;
+
+static void want_apply(void)
+{
+    if (!s_want_set || !v_list) return;
+    s_want_set = false;
+    compose_close(false);               /* clavier ouvert (recherche…) : refermé */
+    if (r_panel) reg_close(false);
+    m_tab = s_want.kind == MC_CONV_CHANNEL ? TAB_CHANNELS : TAB_CONTACTS;
+    m_rep = false;
+    m_query[0] = 0;
+    if (c_panel) close_conv(false);
+    else rebuild(true);
+    open_conv(&s_want);
+}
+
+void app_mesh_open_conv(uint8_t kind, const uint8_t peer[MC_PEER_LEN], const char *name)
+{
+    memset(&s_want, 0, sizeof s_want);
+    s_want.kind = kind;
+    memcpy(s_want.peer, peer, MC_PEER_LEN);
+    snprintf(s_want.name, sizeof s_want.name, "%s", name);
+    s_want.hops = MC_HOPS_NA;
+    s_want_set = true;
+    if (app_is_open(&app_mesh) && v_list) want_apply();
+    else app_open(&app_mesh);           /* create() ou on_show() l'appliquent */
+}
+
 /* ------------------------------------------------------------------ cycle de vie */
 static void create(lv_obj_t *scr)
 {
@@ -1300,6 +1518,7 @@ static void create(lv_obj_t *scr)
     v_limit = ROWS_STEP;
     rebuild(true);
     v_tmr = lv_timer_create(tick_cb, 2000, NULL);
+    want_apply();
 }
 
 static void destroy(void)
@@ -1312,6 +1531,7 @@ static void destroy(void)
     r_panel = r_list = r_stat = r_closing = v_reg_btn = c_chip = v_ant = v_gain = NULL;
     mc_set_msg_cb(NULL);
     compose_forget();
+    s_sheet = s_sheet_card = NULL;            /* détruite avec l'écran */
     c_ntrack = 0;
     v_scr = v_tabs = v_list = v_off = v_radio = v_status = v_diag = v_sd = NULL;
     c_panel = c_list = c_more = c_closing = NULL;
@@ -1326,6 +1546,7 @@ static void on_show(void)
     mc_conv_refresh();
     if (c_open) conv_append_new();
     rebuild(false);
+    want_apply();
 }
 
 static void on_hide(void) { if (v_tmr) lv_timer_pause(v_tmr); }
@@ -1341,6 +1562,7 @@ static bool on_event(int code)
 static bool on_back(void)
 {
     if (compose_on_back()) return true;
+    if (s_sheet) { sheet_close(true); return true; }
     if (r_panel) { reg_close(true); return true; }
     if (!c_open && m_rep) { lv_async_call(rep_switch_async, NULL); return true; }
     if (!c_open) return false;

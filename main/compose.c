@@ -935,6 +935,22 @@ void compose_forget(void)
     s_press = -1;
 }
 
+void compose_prefill(uint32_t draft_id, const char *prefix)
+{
+    if (!prefix || !prefix[0] || o_root) return;
+    if (!s_draft_valid || draft_id != s_draft_id) { s_len = 0; s_txt[0] = 0; }
+    if (strstr(s_txt, prefix)) { s_draft_id = draft_id; s_draft_valid = s_len > 0; return; }
+    size_t n = strlen(prefix);
+    bool sp = s_len > 0 && s_txt[s_len - 1] != ' ';
+    if ((size_t)s_len + sp + n > TXT_CAP) return;
+    if (sp) s_txt[s_len++] = ' ';
+    memcpy(s_txt + s_len, prefix, n);
+    s_len += (int)n;
+    s_txt[s_len] = 0;
+    s_draft_id = draft_id;
+    s_draft_valid = true;
+}
+
 void compose_open(lv_obj_t *scr, const char *title, uint32_t draft_id, int max_bytes,
                   unsigned flags, compose_send_cb_t cb, void *ud)
 {
