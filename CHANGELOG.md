@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.8.3 — 2026-12-08
+
+- SD card: before its power is cut (eject, end of USB sharing), the watch checks the card has
+  finished its last write (CMD13) and waits 250 ms more, for old cards that still tidy up
+  internally after reporting ready.
+
 ## 0.8.2 — 2026-12-08
 
 - SD card: when an inserted card can't be read (or fails while in use), the watch vibrates once

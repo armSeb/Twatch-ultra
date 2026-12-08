@@ -232,10 +232,15 @@ static void fat_unmount(sd_state_t next)
     xSemaphoreTake(s_mx, portMAX_DELAY);
     set_state(next);                         /* plus personne n'entre (sd_lock) */
     for (int i = 0; i < s_ncloser; i++) s_closer[i]();   /* fichiers gardés ouverts : fermés avant */
+    sdmmc_get_status(s_card);                /* CMD13 : la carte a fini sa dernière écriture */
     sd_fat_unmount(s_card);
     s_card = NULL;
     xSemaphoreGive(s_mx);
 }
+
+/* Avant de couper le rail : une carte « prête » finit parfois encore son
+ * ménage interne (vieilles cartes). Une petite marge ne coûte rien. */
+#define SETTLE_OFF_MS 250
 
 /* ---------------- repos : carte hors tension entre deux accès ---------------- */
 
@@ -308,6 +313,7 @@ static void do_unmount(sd_state_t next)
         ESP_LOGI(TAG, "%s", next == SD_EJECTED ? "carte éjectée" : "carte retirée");
     } else if (s_state == SD_MOUNTED) {
         fat_unmount(next);
+        vTaskDelay(pdMS_TO_TICKS(SETTLE_OFF_MS));
         bus_put();
         if (next == SD_EJECTED) ESP_LOGI(TAG, "carte éjectée");
         else ESP_LOGI(TAG, "carte retirée");
@@ -414,7 +420,9 @@ static void do_share(void)
 static void do_unshare(bool remount)
 {
     usb_msc_stop();
+    if (s_card) sdmmc_get_status(s_card);    /* dernière écriture du PC terminée */
     raw_close();
+    vTaskDelay(pdMS_TO_TICKS(SETTLE_OFF_MS));
     bus_put();
     ESP_LOGI(TAG, "partage USB terminé");
     if (remount) do_mount(true);
