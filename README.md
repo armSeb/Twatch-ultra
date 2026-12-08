@@ -239,7 +239,7 @@ Third-party components and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_
 - [LilyGoLib](https://github.com/Xinyuan-LilyGO/LilyGoLib), [SensorLib](https://github.com/lewisxhe/SensorLib)
   and [XPowersLib](https://github.com/lewisxhe/XPowersLib) (Lewis He, LilyGo): pinout,
   register maps and initialisation sequences used as reference.
-- [MeshCore](https://github.com/meshcore-dev/MeshCore) (Scott Powell / rippleradios.com), companion firmware v1.18.0.
+- [MeshCore](https://github.com/meshcore-dev/MeshCore) (Scott Powell / rippleradios.com), companion firmware v1.19.0.
 - Bosch Sensortec BHI2xy Sensor API and BHI260AP firmware.
 - Helix MP3 and AAC fixed-point decoders (RealNetworks, Helix DNA project), as packaged by
   [ESP8266Audio](https://github.com/earlephilhower/ESP8266Audio) (Earle F. Philhower III).

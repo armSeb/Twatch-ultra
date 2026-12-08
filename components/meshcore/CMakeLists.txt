@@ -12,7 +12,7 @@ idf_component_register(
         ${up}/helpers/IdentityStore.cpp ${up}/helpers/StaticPoolPacketManager.cpp
         ${up}/helpers/TxtDataHelpers.cpp ${up}/helpers/TransportKeyStore.cpp
         ${up}/helpers/RegionMap.cpp ${up}/helpers/ConfigSerializer.cpp
-        ${up}/helpers/DynamicConfigSerializer.cpp
+        ${up}/helpers/DynamicConfigSerializer.cpp ${up}/helpers/CommonGpsPrefs.cpp
         upstream/lib/ed25519/add_scalar.c upstream/lib/ed25519/fe.c upstream/lib/ed25519/ge.c
         upstream/lib/ed25519/key_exchange.c upstream/lib/ed25519/keypair.c
         upstream/lib/ed25519/sc.c upstream/lib/ed25519/seed.c upstream/lib/ed25519/sha512.c

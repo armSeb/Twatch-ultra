@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.8.5 — 2026-12-08
+
+- MeshCore updated to the upstream companion firmware v1.19.0 (no change to the app protocol,
+  the iPhone app works as before). Brings upstream fixes: no more crash on a too-short channel
+  message frame from the app, empty contact slots skipped, contact names always terminated,
+  flood hop limit also applied to region-less scoped floods. All watch additions are kept
+  (500 contacts, saved app queue, read state, acks, alerts, regions).
+
 ## 0.8.4 — 2026-12-08
 
 - Smoother UI: MeshCore no longer rewrites its contacts, message history or app queue to the

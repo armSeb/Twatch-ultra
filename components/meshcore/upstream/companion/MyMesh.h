@@ -7,11 +7,11 @@
 #define FIRMWARE_VER_CODE 14
 
 #ifndef FIRMWARE_BUILD_DATE
-#define FIRMWARE_BUILD_DATE "15 Oct 2026"
+#define FIRMWARE_BUILD_DATE "3 Dec 2026"
 #endif
 
 #ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "v1.18.0"
+#define FIRMWARE_VERSION "v1.19.0"
 #endif
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
@@ -23,7 +23,7 @@
 #endif
 
 #include "DataStore.h"
-#include "NodePrefs.h"
+#include <helpers/CompanionNodePrefs.h>
 
 #include <RTClib.h>
 #include <helpers/ArduinoHelpers.h>
@@ -68,16 +68,13 @@
 
 #include <helpers/BaseChatMesh.h>
 #include <helpers/TransportKeyStore.h>
+#include <helpers/MeshEventListener.h>
 
 /* -------------------------------------------------------------------------------------- */
 
 #define REQ_TYPE_GET_STATUS             0x01 // same as _GET_STATS
 #define REQ_TYPE_KEEP_ALIVE             0x02
 #define REQ_TYPE_GET_TELEMETRY_DATA     0x03
-
-// Copied from simple_repeater
-#define CTL_TYPE_NODE_DISCOVER_REQ      0x80
-#define CTL_TYPE_NODE_DISCOVER_RESP     0x90
 
 struct AdvertPath {
   uint8_t pubkey_prefix[7];
@@ -89,22 +86,9 @@ struct AdvertPath {
 
 class MyMesh : public BaseChatMesh, public DataStoreHost {
 public:
-  class Listener {
+  // twatch : MeshEventListener (amont) plus les crochets de la montre
+  class Listener : public MeshEventListener {
     public:
-      virtual void onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t txt_type, uint32_t sender_timestamp, const char* text) = 0;
-      virtual void onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_details, const char* text) = 0;
-      virtual void onQueueSizeChanged(int msgcount) = 0;
-      virtual void onDiscoveredContact(ContactInfo &contact, bool is_new, uint8_t path_len, const uint8_t* path) { }
-      virtual void onControlDataRecv(const mesh::Packet* pkt) { }
-      virtual void onChannelDataRecv(mesh::Packet *pkt, const mesh::GroupChannel &channel, uint16_t data_type,
-                                     const uint8_t *data, size_t data_len) { }
-      virtual void onACKRecv(uint32_t ack_crc) { }
-      virtual uint8_t onUnhandledRequest(const ContactInfo &contact, uint32_t sender_timestamp, const uint8_t *data,
-                                         uint8_t len, uint8_t *reply) { return 0; /* unknown request type */ }
-      virtual bool onUnhandledResponse(const ContactInfo &from, uint32_t tag, const uint8_t* data, uint8_t len) { return false; /* not handled */ }
-      virtual void onTraceRecv(mesh::Packet *pkt, uint32_t tag, uint32_t auth_code, uint8_t flags,
-                               const uint8_t *path_snrs, const uint8_t *path_hashes, uint8_t path_len) { }
-      virtual void onRawDataRecv(mesh::Packet *pkt) { }
       // twatch : trame ajoutée à la file de l'app, puis récupérée par l'app
       // (CMD_SYNC_NEXT_MESSAGE) ; message envoyé par l'app (contact ou canal)
       virtual void onOfflineFrameQueued(const uint8_t *frame, int len) { }
@@ -117,7 +101,6 @@ public:
       // twatch : réponse à une requête de la montre (étiquette reconnue :
       // true, elle n'est pas transmise à l'app)
       virtual bool onWatchResponse(const ContactInfo &from, uint32_t tag, const uint8_t *data, uint8_t len) { return false; }
-      virtual ~Listener() { }
   };
 
   MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMeshTables &tables, DataStore& store);
@@ -133,7 +116,6 @@ public:
 
   void loop();
   void handleCmdFrame(size_t len);
-  bool advert();
   // twatch : annonce envoyée depuis la montre (flood : relayée par le réseau)
   bool twatchAdvert(bool flood);
   // twatch : écriture différée des contacts (chemins appris) faite tout de
@@ -152,13 +134,19 @@ public:
   // ceux de l'app, un accusé reçu en inondation fait renvoyer notre chemin
   // retour au contact (sinon il ne l'apprend jamais et inonde ses accusés)
   void twatchExpectAck(uint32_t ack, ContactInfo *c);
+  int  getRecentlyHeard(AdvertPath dest[], int max_num);   // twatch
   // twatch : chemin oublié (retour à l'inondation), enregistré comme CMD_RESET_PATH
   void twatchResetPath(ContactInfo &c);
   // twatch : empreinte du dernier paquet envoyé en inondation
   const uint8_t *twatchLastFloodHash() const { return _tw_flood_hash; }
-  void enterCLIRescue();
 
-  int  getRecentlyHeard(AdvertPath dest[], int max_num);
+  void enterCLIRescue() override;
+  void savePrefs() override {
+    _prefs.node_lat = sensors.node_lat;
+    _prefs.node_lon = sensors.node_lon;
+    _store->savePrefs(_prefs);
+    _prefs.clearDirty();
+  }
 
 protected:
   float getAirtimeBudgetFactor() const override;
@@ -228,21 +216,15 @@ protected:
   }
 
 public:
-  void savePrefs() {
-    _prefs.node_lat = sensors.node_lat;
-    _prefs.node_lon = sensors.node_lon;
-    _store->savePrefs(_prefs);
-    _prefs.clearDirty();
-  }
-
 #if ENV_INCLUDE_GPS == 1
   void applyGpsPrefs() {
-    sensors.setSettingValue("gps", _prefs.gps_enabled ? "1" : "0");
-    if (_prefs.gps_interval > 0) {
-      char interval_str[12];  // Max: 24 hours = 86400 seconds (5 digits + null)
-      sprintf(interval_str, "%u", _prefs.gps_interval);
-      sensors.setSettingValue("gps_interval", interval_str);
+    if (_prefs.gps_interval > 0 &&
+        sensors.getSettingByKey("gps_interval") != nullptr) {
+      char interval[11];
+      snprintf(interval, sizeof(interval), "%lu", (unsigned long)_prefs.gps_interval);
+      sensors.setSettingValue("gps_interval", interval);
     }
+    _prefs.getGpsPrefs()->apply(sensors);
   }
 #endif
 

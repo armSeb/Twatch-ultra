@@ -5,7 +5,7 @@
 The watch is a **MeshCore companion node**: its SX1262 LoRa radio joins the
 [MeshCore](https://meshcore.co.uk) mesh, and the official **MeshCore app** on the iPhone
 connects to it over Bluetooth to read and send messages, manage contacts and channels, and
-set the radio. The protocol is the upstream companion firmware (v1.18.0), so the app sees the
+set the radio. The protocol is the upstream companion firmware (v1.19.0), so the app sees the
 watch as an ordinary MeshCore device.
 
 ![MeshCore app: Contacts tab, channel conversation, Radio tab](../img/meshcore.png)

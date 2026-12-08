@@ -27,7 +27,7 @@ tiers suivants, chacun sous sa propre licence.*
 | Helix MP3 decoder, in [`components/helix_mp3/`](components/helix_mp3/) (see its `NOTICE.md`), from [ESP8266Audio](https://github.com/earlephilhower/ESP8266Audio) | linked (Radio app) | RealNetworks, Inc.; ESP adaptation Earle F. Philhower III | **RPSL 1.0** or RCSL 1.0 |
 | Helix AAC / HE-AAC decoder, in [`components/helix_aac/`](components/helix_aac/) (see its `NOTICE.md`), from ESP8266Audio | linked (Radio app) | RealNetworks, Inc.; ESP adaptation Earle F. Philhower III | **RPSL 1.0** or RCSL 1.0 |
 | [libxmp-lite](https://github.com/libxmp/libxmp) 4.6.3, in [`components/libxmp_lite/`](components/libxmp_lite/) (see its `NOTICE.md`) | linked (Modules app) | Claudio Matsuoka, Hipolito Carraro Jr and contributors | MIT |
-| [MeshCore](https://github.com/meshcore-dev/MeshCore) companion firmware v1.18.0, in [`components/meshcore/upstream/`](components/meshcore/upstream/) (Arduino calls mapped onto ESP-IDF by `components/meshcore/shim/`) | linked (MeshCore) | Scott Powell / rippleradios.com | MIT |
+| [MeshCore](https://github.com/meshcore-dev/MeshCore) companion firmware v1.19.0, in [`components/meshcore/upstream/`](components/meshcore/upstream/) (Arduino calls mapped onto ESP-IDF by `components/meshcore/shim/`) | linked (MeshCore) | Scott Powell / rippleradios.com | MIT |
 
 Tools used to build, not shipped in the firmware: [lv_font_conv](https://github.com/lvgl/lv_font_conv)
 (MIT), [esptool](https://github.com/espressif/esptool) (GPL-2.0-or-later, used as a separate

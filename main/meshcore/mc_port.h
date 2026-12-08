@@ -1,5 +1,5 @@
 /*
- * mc_port.h — MeshCore (companion_radio d'origine, v1.18) sur la montre.
+ * mc_port.h — MeshCore (companion_radio d'origine, v1.19) sur la montre.
  *
  * Une tâche « mesh » (cœur 0) fait tourner le code MeshCore : radio SX1262,
  * contacts, canaux, chiffrement, et le protocole compagnon que parle l'app
