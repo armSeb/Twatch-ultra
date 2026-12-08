@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.8.7 — 2026-12-08
+
+- Keyboard: automatic capital after a prefilled reply mention (« @[name] »), as at the start of a
+  message.
+
 ## 0.8.6 — 2026-12-08
 
 - MeshCore saves its contacts, message history and app queue to the internal flash only once the

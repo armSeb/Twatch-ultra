@@ -247,13 +247,29 @@ static void kb_invalidate(void) { if (o_kb) lv_obj_invalidate(o_kb); }
 /* majuscule automatique : début du message, après « . », « ! » ou « ? » */
 static bool s_no_caps;
 
+/* le texte avant i n'est fait que de mentions « @[nom] » (réponse préremplie) */
+static bool only_mentions(int i)
+{
+    int p = 0;
+    while (p < i) {
+        while (p < i && s_txt[p] == ' ') p++;
+        if (p >= i) break;
+        if (p + 1 >= i || s_txt[p] != '@' || s_txt[p + 1] != '[') return false;
+        const char *e = memchr(s_txt + p, ']', (size_t)(i - p));
+        if (!e) return false;
+        p = (int)(e - s_txt) + 1;
+    }
+    return true;
+}
+
 static void auto_shift(void)
 {
     if (s_no_caps) return;
     if (s_shift == 2 || (s_page != PG_ALPHA && s_page != PG_T9)) return;
     int i = s_len;
     while (i > 0 && s_txt[i - 1] == ' ') i--;
-    bool want = i == 0 || ((s_txt[i - 1] == '.' || s_txt[i - 1] == '!' || s_txt[i - 1] == '?') && i < s_len);
+    bool want = i == 0 || ((s_txt[i - 1] == '.' || s_txt[i - 1] == '!' || s_txt[i - 1] == '?' ||
+                            (s_txt[i - 1] == ']' && only_mentions(i))) && i < s_len);
     int ns = want ? 1 : 0;
     if (ns != s_shift) { s_shift = ns; kb_invalidate(); }
 }
