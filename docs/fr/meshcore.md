@@ -5,7 +5,7 @@
 La montre est un **nœud compagnon MeshCore** : sa radio LoRa SX1262 rejoint le réseau maillé
 [MeshCore](https://meshcore.co.uk), et l'**app MeshCore** officielle de l'iPhone s'y connecte
 en Bluetooth pour lire et envoyer des messages, gérer contacts et canaux, et régler la radio.
-Le protocole est celui du firmware compagnon d'origine (v1.18.0) : l'app voit la montre comme
+Le protocole est celui du firmware compagnon d'origine (v1.19.0) : l'app voit la montre comme
 n'importe quel appareil MeshCore.
 
 ![App MeshCore : onglet Contacts, conversation de canal, onglet Radio](../img/meshcore.png)
