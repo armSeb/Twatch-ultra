@@ -10,6 +10,8 @@
 #include "power.h"
 #include "display.h"
 #include "usb_msc.h"
+#include "app_events.h"
+#include "esp_heap_caps.h"
 #include "esp_vfs_fat.h"
 #include "driver/sdspi_host.h"
 #include "sdmmc_cmd.h"
@@ -35,7 +37,7 @@ static const char *TAG = "sd";
 #define PARK_S         30        /* sans accès : FAT démontée, carte hors tension */
 #define WAKE_WAIT_MS   3000      /* sd_lock() d'une autre tâche : attente du réveil */
 
-enum { REQ_EJECT = 1, REQ_MOUNT = 2, REQ_FLUSH = 4, REQ_INFO = 8, REQ_SHARE = 16, REQ_UNSHARE = 32, REQ_WAKE = 64 };
+enum { REQ_EJECT = 1, REQ_MOUNT = 2, REQ_FLUSH = 4, REQ_INFO = 8, REQ_SHARE = 16, REQ_UNSHARE = 32, REQ_WAKE = 64, REQ_REPAIR = 128, REQ_FORMAT = 256 };
 
 static TaskHandle_t s_task;
 static SemaphoreHandle_t s_mx;           /* accès aux fichiers de /sd (et à la carte brute) */
@@ -61,6 +63,16 @@ static volatile bool s_parked;
 static volatile int64_t s_last_use;
 static int64_t s_on_since = -1, s_on_us;  /* carte alimentée : depuis, cumul */
 static uint32_t s_wakes;
+static bool s_alerted;                    /* carte illisible signalée (une fois par insertion) */
+
+static void post_ev(sd_ev_t code) { app_post_simple(EV_SD, code); }
+
+static void fail_alert(void)
+{
+    if (s_alerted) return;
+    s_alerted = true;
+    post_ev(SD_EV_FAILED);
+}
 
 static void set_state(sd_state_t st)
 {
@@ -168,7 +180,7 @@ static void sd_fat_unmount(sdmmc_card_t *card)
     fat_mount_unlock();
 }
 
-static bool try_mount(void)
+static bool try_mount(bool fmt)
 {
     if (!bus_get()) return false;
     vTaskDelay(pdMS_TO_TICKS(50));           /* rail tout juste allumé : mise sous tension de la carte */
@@ -177,7 +189,7 @@ static bool try_mount(void)
     sdspi_device_config_t slot;
     host_cfg(&host, &slot);
     esp_vfs_fat_mount_config_t mc = {
-        .format_if_mount_failed = false,     /* jamais d'effacement sans le demander */
+        .format_if_mount_failed = fmt,       /* seulement sur demande (sd_format) */
         .max_files = 4,
         .allocation_unit_size = 16 * 1024,
     };
@@ -201,15 +213,17 @@ static bool try_mount(void)
 /* Une carte déjà là au démarrage est restée dans l'état où l'ESP l'a laissée
  * (l'AXP2101 garde ses rails à travers un redémarrage) : il lui arrive de ne
  * plus répondre. Quelques essais, espacés, avant de la dire illisible. */
-static void do_mount(void)
+static bool do_mount(bool alert)
 {
     for (int i = 0; i < 3; i++) {
-        if (try_mount()) return;
+        if (try_mount(false)) return true;
         bool det = false;
-        if (card_present(&det) == ESP_OK && !det) { set_state(SD_ABSENT); return; }
+        if (card_present(&det) == ESP_OK && !det) { set_state(SD_ABSENT); return false; }
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
     set_state(SD_FAILED);
+    if (alert) fail_alert();
+    return false;
 }
 
 /* démonte la FAT ; le bus et les rails restent pris (bus_put à part) */
@@ -279,6 +293,7 @@ static bool unpark_locked(void)
     park_release();
     s_parked = false;
     set_state(SD_FAILED);
+    fail_alert();                            /* carte qui lâche en service */
     return false;
 }
 
@@ -383,7 +398,7 @@ static void do_share(void)
     }
     if (!ok) {
         bus_put();
-        do_mount();                          /* la montre reprend la carte comme avant */
+        do_mount(true);                      /* la montre reprend la carte comme avant */
         return;
     }
     char nm[8] = "";
@@ -402,8 +417,125 @@ static void do_unshare(bool remount)
     raw_close();
     bus_put();
     ESP_LOGI(TAG, "partage USB terminé");
-    if (remount) do_mount();
+    if (remount) do_mount(true);
     else set_state(SD_ABSENT);
+}
+
+/* ---------------- réparation ---------------- */
+
+static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+
+/* secteur de démarrage FAT plausible, volume tenant dans la carte */
+static bool vbr_ok(const uint8_t *s, uint32_t lba, uint32_t cap)
+{
+    if (s[510] != 0x55 || s[511] != 0xAA || (s[0] != 0xEB && s[0] != 0xE9)) return false;
+    uint16_t bps = s[11] | s[12] << 8, rsv = s[14] | s[15] << 8;
+    uint8_t spc = s[13], nfat = s[16];
+    if (bps != 512 || !spc || (spc & (spc - 1)) || !rsv || nfat < 1 || nfat > 2) return false;
+    uint32_t tot = s[19] | s[20] << 8;
+    if (!tot) tot = rd32(s + 32);
+    return tot > 64 && (uint64_t)lba + tot <= cap;
+}
+
+static uint32_t vbr_total(const uint8_t *s)
+{
+    uint32_t tot = s[19] | s[20] << 8;
+    return tot ? tot : rd32(s + 32);
+}
+
+/* type de partition d'après le secteur de démarrage */
+static uint8_t vbr_type(const uint8_t *s)
+{
+    if (!(s[22] | s[23])) return 0x0C;                   /* FAT32 (LBA) */
+    if (!memcmp(s + 54, "FAT12", 5)) return 0x01;
+    return vbr_total(s) < 65536 ? 0x04 : 0x06;           /* FAT16 */
+}
+
+#define SCAN_MAX   65536      /* secteurs explorés : 32 Mo, là où les PC placent la partition */
+#define SCAN_CHUNK 8
+
+/* sous bus et carte ouverte en brut. 1 : réécrit, 0 : rien à réécrire, -1 : rien trouvé, -2 : E/S */
+static int repair_raw(uint8_t *b)
+{
+    sdmmc_card_t *c = s_card;
+    uint32_t cap = (uint32_t)c->csd.capacity;
+    if (sdmmc_read_sectors(c, b, 0, 1) != ESP_OK) return -2;
+    if (vbr_ok(b, 0, cap)) return 0;                     /* volume sans table (« superfloppy ») */
+    if (b[510] == 0x55 && b[511] == 0xAA && b[446 + 4]) {
+        uint32_t st = rd32(b + 446 + 8);
+        if (st && st < cap) {
+            uint8_t *v = b + 512;
+            if (sdmmc_read_sectors(c, v, st, 1) != ESP_OK) return -2;
+            if (vbr_ok(v, st, cap)) return 0;            /* table et volume en place */
+            /* FAT32 : copie de secours du secteur de démarrage, 6 secteurs plus loin */
+            if (sdmmc_read_sectors(c, v, st + 6, 1) == ESP_OK && vbr_ok(v, st, cap) && !(v[22] | v[23])) {
+                ESP_LOGW(TAG, "réparation : secteur de démarrage restauré depuis sa copie (secteur %lu)", (unsigned long)st);
+                return sdmmc_write_sectors(c, v, st, 1) == ESP_OK ? 1 : -2;
+            }
+        }
+    }
+    /* table perdue : recherche du premier secteur de démarrage FAT */
+    uint32_t end = cap < SCAN_MAX ? cap : SCAN_MAX;
+    for (uint32_t lba = 1; lba < end; lba += SCAN_CHUNK) {
+        uint32_t n = end - lba < SCAN_CHUNK ? end - lba : SCAN_CHUNK;
+        if (sdmmc_read_sectors(c, b, lba, n) != ESP_OK) return -2;
+        for (uint32_t i = 0; i < n; i++) {
+            const uint8_t *v = b + i * 512;
+            if (!vbr_ok(v, lba + i, cap)) continue;
+            uint32_t st = lba + i, tot = vbr_total(v);
+            uint8_t type = vbr_type(v);
+            /* FAT32 au secteur de démarrage abîmé : c'est sa copie (6 secteurs
+             * après le début) qu'on vient de trouver. Le vrai début est 6 plus
+             * tôt, reconnu à son secteur FSInfo (« RRaA ») juste après. */
+            uint8_t *last = b + SCAN_CHUNK * 512 - 512, *fi = v == last ? b : last;
+            if (type == 0x0C && st >= 6 && v[50] == 6 &&
+                sdmmc_read_sectors(c, fi, st - 5, 1) == ESP_OK && !memcmp(fi, "RRaA", 4)) {
+                st -= 6;
+                ESP_LOGW(TAG, "réparation : secteur de démarrage restauré depuis sa copie (secteur %lu)", (unsigned long)st);
+                if (sdmmc_write_sectors(c, v, st, 1) != ESP_OK) return -2;
+            }
+            uint8_t *m = b + SCAN_CHUNK * 512 - 512;     /* dernier secteur du tampon : déjà lu */
+            memset(m, 0, 512);
+            uint8_t *e = m + 446;
+            e[0] = 0x00;
+            e[1] = 0xFE; e[2] = 0xFF; e[3] = 0xFF;       /* CHS : hors limites, LBA seul */
+            e[4] = type;
+            e[5] = 0xFE; e[6] = 0xFF; e[7] = 0xFF;
+            for (int k = 0; k < 4; k++) { e[8 + k] = st >> (8 * k); e[12 + k] = tot >> (8 * k); }
+            m[510] = 0x55; m[511] = 0xAA;
+            ESP_LOGW(TAG, "réparation : partition FAT retrouvée au secteur %lu (%lu Mo, type %02X), table réécrite",
+                     (unsigned long)st, (unsigned long)(tot / 2048), type);
+            return sdmmc_write_sectors(c, m, 0, 1) == ESP_OK ? 1 : -2;
+        }
+    }
+    return -1;
+}
+
+static void do_repair(void)
+{
+    if (s_state != SD_FAILED) return;
+    int r = -2;
+    uint8_t *b = heap_caps_malloc(SCAN_CHUNK * 512, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (b && bus_get()) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+        if (raw_open()) {
+            r = repair_raw(b);
+            raw_close();
+        }
+        bus_put();
+    }
+    heap_caps_free(b);
+    if (r == -2) { post_ev(SD_EV_REPAIR_ERR); return; }
+    bool ok = do_mount(false);
+    post_ev(ok ? (r == 1 ? SD_EV_REPAIRED : SD_EV_REMOUNTED) : SD_EV_REPAIR_NONE);
+}
+
+static void do_format(void)
+{
+    if (s_state != SD_FAILED) return;
+    ESP_LOGW(TAG, "formatage de la carte demandé");
+    bool ok = try_mount(true);
+    post_ev(ok ? SD_EV_FORMATTED : SD_EV_FORMAT_ERR);
 }
 
 /* ---------------- tâche ---------------- */
@@ -438,12 +570,13 @@ static void sd_task(void *arg)
         }
         if (!det) {                                              /* arrachée (ou jamais là) */
             if (s_state != SD_ABSENT) do_unmount(SD_ABSENT);
+            s_alerted = false;                                   /* nouvelle carte : nouvelle alerte */
             continue;
         }
         if (s_state == SD_ABSENT) {                              /* insertion : on laisse les contacts se poser */
             vTaskDelay(pdMS_TO_TICKS(SETTLE_MS));
             if (card_present(&det) != ESP_OK || !det) continue;
-            do_mount();
+            do_mount(true);
             next_flush = now + 5 * 1000000LL;                    /* journaux du démarrage, vite */
             continue;
         }
@@ -451,8 +584,10 @@ static void sd_task(void *arg)
             do_share();
             continue;
         }
+        if ((req & REQ_REPAIR) && s_state == SD_FAILED) { do_repair(); continue; }
+        if ((req & REQ_FORMAT) && s_state == SD_FAILED) { do_format(); continue; }
         if ((req & REQ_MOUNT) && (s_state == SD_EJECTED || s_state == SD_FAILED)) {
-            do_mount();
+            do_mount(false);
             next_flush = now + 5 * 1000000LL;
             continue;
         }
@@ -524,6 +659,20 @@ esp_err_t sd_mount(void)
 {
     if (s_state != SD_EJECTED && s_state != SD_FAILED) return ESP_ERR_INVALID_STATE;
     request(REQ_MOUNT);
+    return ESP_OK;
+}
+
+esp_err_t sd_repair(void)
+{
+    if (s_state != SD_FAILED) return ESP_ERR_INVALID_STATE;
+    request(REQ_REPAIR);
+    return ESP_OK;
+}
+
+esp_err_t sd_format(void)
+{
+    if (s_state != SD_FAILED) return ESP_ERR_INVALID_STATE;
+    request(REQ_FORMAT);
     return ESP_OK;
 }
 

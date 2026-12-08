@@ -26,6 +26,7 @@ typedef enum {
     EV_WIFI,            /* a = WIFI_EV_* (wifi_mgr.h)                        */
     EV_CALL,            /* a = (app_call_t *) : fonction à exécuter ici (app_call) */
     EV_MESH_ALERT,      /* a = numéro du message MeshCore, t = MC_ALERT_* (mc_alert.c) */
+    EV_SD,              /* a = sd_ev_t (sdcard.h) : carte illisible, réparation */
     EV_COUNT,
 } app_ev_type_t;
 

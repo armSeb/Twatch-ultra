@@ -253,6 +253,9 @@ static void handle_event(const app_event_t *ev)
     case EV_NOTIF:
         handle_notifs();
         break;
+    case EV_SD:
+        ui_sd_event(ev->a);                           /* n'allume pas l'écran */
+        break;
     case EV_MESH_ALERT:
         mc_alert_on_event((uint32_t)ev->a, (uint8_t)ev->t);   /* n'allume pas l'écran */
         break;

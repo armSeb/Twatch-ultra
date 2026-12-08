@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.8.2 — 2026-12-08
+
+- SD card: when an inserted card can't be read (or fails while in use), the watch vibrates once
+  (not in Night mode or Do not disturb) and offers to repair it. Once per insertion.
+- Repair (also from Settings > SD card): if the partition table is lost, the watch looks for the
+  FAT volume in the first 32 MB and rewrites sector 0 only; for FAT32 it can also restore a
+  damaged boot sector from its backup copy. Nothing else is written. If no volume is found, it
+  offers to format the card (confirmation required, everything is erased).
+
 ## 0.8.1 — 2026-12-07
 
 - MeshCore conversations: tap a received message to open its card, like in the iPhone app:

@@ -44,6 +44,22 @@ void       sd_refresh_info(void);   /* recalcule l'espace libre (page Carte SD o
  * ce temps. Le partage cesse sur sd_share(false), quand le PC éjecte le
  * disque, au débranchement du câble ou au retrait de la carte ; la carte est
  * alors remontée. Journaux et messages attendent en mémoire. */
+/* Carte illisible (SD_FAILED) : la tâche sd prévient l'app (EV_SD, a =
+ * sd_ev_t), une fois par insertion. sd_repair() cherche une partition FAT
+ * dont la table a été perdue et réécrit le secteur 0 (rien d'autre n'est
+ * touché) ; sd_format() efface tout. Résultat posté en EV_SD. */
+typedef enum {
+    SD_EV_FAILED = 1,       /* carte présente mais illisible */
+    SD_EV_REPAIRED,         /* table ou secteur de démarrage réécrit, carte montée */
+    SD_EV_REMOUNTED,        /* rien à réécrire, mais elle se monte à nouveau */
+    SD_EV_REPAIR_NONE,      /* aucune partition retrouvée : seul un formatage reste */
+    SD_EV_REPAIR_ERR,       /* la carte ne répond pas */
+    SD_EV_FORMATTED,
+    SD_EV_FORMAT_ERR,
+} sd_ev_t;
+esp_err_t  sd_repair(void);
+esp_err_t  sd_format(void);
+
 bool       sd_can_share(void);
 esp_err_t  sd_share(bool on);
 bool       sd_share_host_seen(void);    /* le PC a reconnu le disque */

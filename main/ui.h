@@ -13,6 +13,7 @@
 #include "settings.h"
 
 void     ui_init(void);
+void     ui_sd_event(int code);                /* EV_SD : carte illisible, réparation (sdcard.h) */
 void     ui_go_home(void);                 /* cadran, sans animation si écran éteint */
 void     ui_go_home_or_app(void);              /* extinction par délai : cadran, sauf app active */
 bool     ui_button_sleeps(void);               /* bouton : extinction sans quitter l'app (écoute WebRX…) */
