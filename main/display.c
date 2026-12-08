@@ -770,8 +770,8 @@ static void set_on(bool on, bool glance, uint8_t level)
 
 bool display_is_on(void) { return s_on; }
 
-/* doigt sur l'écran ou animation dans les TURBO_IDLE_MS : lu par d'autres tâches */
-bool display_ui_busy(void) { return s_on && !s_glance && s_turbo; }
+/* écran allumé pour de bon (pas un coup d'œil) : lu par d'autres tâches */
+bool display_ui_busy(void) { return s_on && !s_glance; }
 
 void display_perf_tick(void)
 {

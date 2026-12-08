@@ -22,7 +22,7 @@ bool      display_is_glance(void);
 void      display_glance_end(void);     /* passe en réveil complet (luminosité, CPU) */
 bool      display_glance_take_touch(void); /* true une fois si un toucher a demandé le réveil */
 bool      display_is_on(void);
-bool      display_ui_busy(void);   /* interaction en cours : repousser les écritures en flash */
+bool      display_ui_busy(void);   /* écran allumé : repousser les écritures en flash */
 void      display_set_brightness(uint8_t level);
 void      display_perf_tick(void);
 /* réveil par double tap (écran éteint) */

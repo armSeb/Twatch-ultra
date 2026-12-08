@@ -1315,15 +1315,19 @@ static bool s_burst_held;
 /* Écriture en flash interne (/mc) : pendant chaque effacement de secteur
  * (~50 ms par 4 Ko), le cache est coupé sur les deux cœurs et l'interface
  * gèle ; réécrire contacts ou historique (des dizaines de Ko) la figeait
- * jusqu'à une seconde, au hasard des annonces reçues. On attend donc que
- * l'on ne touche plus l'écran (ni animation en cours), 60 s au plus.
+ * jusqu'à une seconde, au hasard des annonces reçues, et coupait le son. On
+ * attend donc l'extinction de l'écran (un coup d'œil ne compte pas) et la
+ * fin de tout son ou enregistrement, 10 min au plus (carte, musique…).
  * Tâche mesh seulement. */
-#define FLASH_DEFER_MAX_US (60 * 1000000LL)
+#define FLASH_DEFER_MAX_US (10 * 60 * 1000000LL)
 extern "C" bool display_ui_busy(void);      /* display.c */
+extern "C" bool sound_busy(void);           /* sound.c : bip ou flux (lecture, radio, modules) */
+extern "C" bool rec_active(void);           /* recorder.c : enregistrement */
+extern "C" bool voice_busy(void);           /* voice.c : micro pris */
 extern "C" bool mc_flash_ok(void)
 {
     static int64_t since;
-    if (!display_ui_busy()) { since = 0; return true; }
+    if (!display_ui_busy() && !sound_busy() && !rec_active() && !voice_busy()) { since = 0; return true; }
     int64_t now = esp_timer_get_time();
     if (!since) since = now;
     return now - since >= FLASH_DEFER_MAX_US;
