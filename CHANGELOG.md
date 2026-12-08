@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.8.6 — 2026-12-08
+
+- MeshCore saves its contacts, message history and app queue to the internal flash only once the
+  screen is off and no sound is playing or being recorded (at most 10 minutes later), instead of
+  shortly after the last touch. A save during playback made the sound stutter.
+
 ## 0.8.5 — 2026-12-08
 
 - MeshCore updated to the upstream companion firmware v1.19.0 (no change to the app protocol,
