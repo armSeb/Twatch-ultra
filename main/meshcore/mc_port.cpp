@@ -1312,6 +1312,23 @@ extern "C" bool mc_send_advert(bool flood)
 
 static bool s_burst_held;
 
+/* Écriture en flash interne (/mc) : pendant chaque effacement de secteur
+ * (~50 ms par 4 Ko), le cache est coupé sur les deux cœurs et l'interface
+ * gèle ; réécrire contacts ou historique (des dizaines de Ko) la figeait
+ * jusqu'à une seconde, au hasard des annonces reçues. On attend donc que
+ * l'on ne touche plus l'écran (ni animation en cours), 60 s au plus.
+ * Tâche mesh seulement. */
+#define FLASH_DEFER_MAX_US (60 * 1000000LL)
+extern "C" bool display_ui_busy(void);      /* display.c */
+extern "C" bool mc_flash_ok(void)
+{
+    static int64_t since;
+    if (!display_ui_busy()) { since = 0; return true; }
+    int64_t now = esp_timer_get_time();
+    if (!since) since = now;
+    return now - since >= FLASH_DEFER_MAX_US;
+}
+
 static void mesh_task(void *arg)
 {
     radio_driver.start();
@@ -1341,9 +1358,9 @@ static void mesh_task(void *arg)
         if (s_mesh->isOfflineQueueDirty()) {
             if (!s_offq_dirty_at) s_offq_dirty_at = now;
             /* l'app vide la file : on attend la fin de la synchro */
-            if (now - s_offq_dirty_at >= OFFQ_SAVE_MS * 1000LL && !s_ble->pending()) offq_save();
+            if (now - s_offq_dirty_at >= OFFQ_SAVE_MS * 1000LL && !s_ble->pending() && mc_flash_ok()) offq_save();
         }
-        mch_save_if_due(now);
+        if (mc_flash_ok()) mch_save_if_due(now);
         if (mch_peers_wanted()) peers_snapshot();
         update_status();
 

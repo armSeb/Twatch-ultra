@@ -109,6 +109,7 @@
 #define FLOOD_SEND_TIMEOUT_FACTOR       16.0f
 #define DIRECT_SEND_PERHOP_FACTOR       6.0f
 #define DIRECT_SEND_PERHOP_EXTRA_MILLIS 250
+extern "C" bool mc_flash_ok(void);   // twatch : mc_port.cpp
 #define LAZY_CONTACTS_WRITE_DELAY       5000
 
 #define PUBLIC_GROUP_PSK                "izOH6cXN6mrJ5e26oRXNcg=="
@@ -2468,7 +2469,8 @@ void MyMesh::loop() {
   }
 
   // is there are pending dirty contacts write needed?
-  if (dirty_contacts_expiry && millisHasNowPassed(dirty_contacts_expiry)) {
+  // twatch : pas pendant que l'on touche l'écran (l'écriture en flash gèle l'interface)
+  if (dirty_contacts_expiry && millisHasNowPassed(dirty_contacts_expiry) && mc_flash_ok()) {
     saveContacts();
     dirty_contacts_expiry = 0;
   }

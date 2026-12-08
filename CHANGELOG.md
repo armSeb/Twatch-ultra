@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.8.4 — 2026-12-08
+
+- Smoother UI: MeshCore no longer rewrites its contacts, message history or app queue to the
+  internal flash while you touch the screen or an animation runs (at most 60 s later). Each
+  rewrite froze both CPU cores for up to a second, which made scrolling stutter at random in
+  every screen.
+- App grid: each app tile is drawn once as an image, so scrolling only copies pixels instead of
+  redrawing the anti-aliased discs and labels on every frame.
+
 ## 0.8.3 — 2026-12-08
 
 - SD card: before its power is cut (eject, end of USB sharing), the watch checks the card has
