@@ -3401,6 +3401,35 @@ static void launch_add(const char *name, const char *icon, uint32_t color, scr_i
     s_launch[s_launch_n++] = (launch_t){ name, icon, color, scr, app };
 }
 
+static void launch_img_free(lv_event_t *e)
+{
+    lv_draw_buf_t *buf = lv_event_get_user_data(e);
+    lv_image_cache_drop(buf);
+    lv_draw_buf_destroy(buf);
+}
+
+/* disque coloré, icône et nom d'une case du lanceur */
+static void launch_cell_fill(lv_obj_t *cell, int i, int cell_w, int disc_sz)
+{
+    lv_obj_t *disc = lv_obj_create(cell);
+    lv_obj_set_size(disc, disc_sz, disc_sz);
+    lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 6);
+    lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(disc, 0, 0);
+    lv_obj_set_style_bg_color(disc, lv_color_hex(s_launch[i].color), 0);
+    lv_obj_set_style_bg_opa(disc, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(disc, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    bubble(disc);
+    lv_obj_t *ic = mk_label(disc, &font_title, lv_color_hex(0x000000), s_launch[i].icon);
+    lv_obj_center(ic);
+
+    lv_obj_t *nm = mk_label(cell, &font_small, C_FG, _(s_launch[i].name));
+    lv_obj_set_width(nm, cell_w);
+    lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(nm, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(nm, LV_ALIGN_BOTTOM_MID, 0, -6);
+}
+
 static void build_launcher(void)
 {
     s_launch_n = 0;
@@ -3447,34 +3476,47 @@ static void build_launcher(void)
     lv_obj_set_scroll_dir(grid, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(grid, LV_SCROLLBAR_MODE_OFF);
 
+    /* Chaque case est rendue une fois en image RGB565 (PSRAM) : au défilement,
+     * LVGL ne fait plus que copier des lignes au lieu de recalculer à chaque
+     * bande de 16 lignes l'anticrénelage des disques et le texte (le gros du
+     * coût d'une image). Case vivante en secours si la mémoire manque. */
+    lv_obj_t *proto = lv_obj_create(NULL);           /* écran jamais affiché */
+    lv_obj_set_style_bg_opa(proto, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_text_color(proto, C_FG, 0);
+    lv_obj_set_style_text_font(proto, &font_text, 0);
+    int64_t t0 = esp_timer_get_time();
+    int baked = 0;
     for (int i = 0; i < s_launch_n; i++) {
-        lv_obj_t *cell = mk_container(grid);
+        lv_obj_t *cell = mk_container(proto);
+        lv_obj_set_size(cell, CELL_W, CELL_H);
+        launch_cell_fill(cell, i, CELL_W, DISC);
+        lv_obj_update_layout(cell);
+        lv_draw_buf_t *buf = lv_snapshot_take(cell, LV_COLOR_FORMAT_RGB565);
+        if (buf) {
+            lv_obj_delete(cell);
+            cell = lv_image_create(grid);
+            lv_image_set_src(cell, buf);
+            lv_obj_remove_flag(cell, LV_OBJ_FLAG_ADV_HITTEST);
+            lv_obj_add_event_cb(cell, launch_img_free, LV_EVENT_DELETE, buf);
+            /* appui : voile clair sur la case, comme avant */
+            lv_obj_set_style_image_recolor(cell, C_FG, LV_STATE_PRESSED);
+            lv_obj_set_style_image_recolor_opa(cell, LV_OPA_20, LV_STATE_PRESSED);
+            bubble(cell);
+            baked++;
+        } else {
+            lv_obj_set_parent(cell, grid);
+            lv_obj_set_style_bg_opa(cell, LV_OPA_20, LV_STATE_PRESSED);
+            lv_obj_set_style_bg_color(cell, C_FG, LV_STATE_PRESSED);
+            lv_obj_set_style_radius(cell, S(14), 0);
+        }
         lv_obj_set_size(cell, CELL_W, CELL_H);
         lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_bg_opa(cell, LV_OPA_20, LV_STATE_PRESSED);
-        lv_obj_set_style_bg_color(cell, C_FG, LV_STATE_PRESSED);
-        lv_obj_set_style_radius(cell, S(14), 0);
         lv_obj_add_event_cb(cell, launch_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
-
-        lv_obj_t *disc = lv_obj_create(cell);
-        lv_obj_set_size(disc, DISC, DISC);
-        lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 6);
-        lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_border_width(disc, 0, 0);
-        lv_obj_set_style_bg_color(disc, lv_color_hex(s_launch[i].color), 0);
-        lv_obj_set_style_bg_opa(disc, LV_OPA_COVER, 0);
-        lv_obj_remove_flag(disc, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        bubble(disc);
-        lv_obj_t *ic = mk_label(disc, &font_title, lv_color_hex(0x000000), s_launch[i].icon);
-        lv_obj_center(ic);
-
-        lv_obj_t *nm = mk_label(cell, &font_small, C_FG, _(s_launch[i].name));
-        lv_obj_set_width(nm, CELL_W);
-        lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
-        lv_obj_set_style_text_align(nm, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_align(nm, LV_ALIGN_BOTTOM_MID, 0, -6);
     }
+    lv_obj_delete(proto);
+    ESP_LOGI("ui", "lanceur : %d/%d cases en image, %lld ms", baked, s_launch_n,
+             (long long)((esp_timer_get_time() - t0) / 1000));
 }
 
 static void release_launcher(void)
