@@ -1127,8 +1127,8 @@ static void menu_sd_refresh(void)
         btn = _("Remonter la carte");
         break;
     case SD_FAILED:
-        snprintf(b, sizeof b, "%s", _("Carte illisible : elle doit être formatée en FAT32."));
-        btn = _("Réessayer");
+        snprintf(b, sizeof b, "%s", _("Carte illisible. La montre peut chercher sa partition et la réparer, sans rien effacer."));
+        btn = _("Réparer");
         break;
     case SD_SHARED:
         fmt_size(tot, sizeof tot, si.total);
@@ -1161,9 +1161,44 @@ static void menu_sd_cb(lv_event_t *ev)
         if (sd_eject() == ESP_OK) toast(_("Éjection…"));
     } else if (si.state == SD_SHARED) {
         if (sd_share(false) == ESP_OK) toast(_("Fin du partage…"));
+    } else if (si.state == SD_FAILED) {
+        if (sd_repair() == ESP_OK) toast(_("Réparation…"));
     } else if (sd_mount() == ESP_OK) {
         toast(_("Montage…"));
     }
+}
+
+/* carte illisible : alerte, réparation, formatage en dernier recours */
+static void sd_format_cb(bool ok, void *ud)
+{
+    if (ok && sd_format() == ESP_OK) toast(_("Formatage…"));
+}
+
+static void sd_repair_cb(bool ok, void *ud)
+{
+    if (ok && sd_repair() == ESP_OK) toast(_("Réparation…"));
+}
+
+void ui_sd_event(int code)
+{
+    const settings_t *st = settings_get();
+    switch (code) {
+    case SD_EV_FAILED:
+        if (!st->dnd && pmode_get() != PMODE_NIGHT) power_vibrate(VIB_SHORT);
+        ui_confirm(_("Carte SD illisible"), _("La montre peut chercher sa partition et la réparer, sans rien effacer."),
+                   _("Réparer"), C_ACC, sd_repair_cb, NULL);
+        break;
+    case SD_EV_REPAIRED:    toast(_("Carte réparée")); break;
+    case SD_EV_REMOUNTED:   toast(_("Carte de nouveau lisible")); break;
+    case SD_EV_REPAIR_NONE:
+        ui_confirm(_("Réparation impossible"), _("Formater la carte ? Tout son contenu sera effacé."),
+                   _("Formater"), C_BAD, sd_format_cb, NULL);
+        break;
+    case SD_EV_REPAIR_ERR:  toast(_("La carte ne répond pas")); break;
+    case SD_EV_FORMATTED:   toast(_("Carte formatée")); break;
+    case SD_EV_FORMAT_ERR:  toast(_("Échec du formatage")); break;
+    }
+    menu_sd_refresh();
 }
 
 static void menu_sd_share_cb(lv_event_t *ev)
