@@ -204,6 +204,16 @@ batterie au premier démarrage) mais pas le courant de la batterie. L'écran *Ba
 donc la consommation moyenne d'après la baisse de ce pourcentage sur la décharge en cours
 (1 % ≈ 11 mAh), et garde en NVS la décharge précédente et la part du temps écran allumé.
 
+### Modes d'énergie (`pmode.c`)
+
+Normal, Éco et Nuit (voir le [README](../../README.fr.md#modes-dénergie)). Le mode choisi est
+mémorisé ; l'automatisme peut le relever (nuit : plage horaire, montre à plat et immobile,
+deux contrôles à 5 min d'écart après 10 min d'écran éteint ; éco : sous 20 % sur batterie).
+Les sous-systèmes ne lisent jamais directement les réglages concernés mais passent par
+`pmode_tap_wake()`, `pmode_wrist_wake()`, `pmode_brightness()` et `pmode_ble_allowed()` :
+un mode ne réécrit donc aucun réglage, et tout revient en le quittant. Les paramètres BLE
+économes et le lien rapide de l'app MeshCore ne dépendent pas du mode.
+
 ## Capteur de mouvement (`motion.c`)
 
 Le BHI260AP est un concentrateur de capteurs programmable. Quand *Lever le poignet* ou le

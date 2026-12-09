@@ -14,6 +14,7 @@ classic ESP32's raw I/Q capture) were left out.
 Priorities, in order: **stability**, **battery life**, **finish**.
 
 ![watch faces](docs/img/faces.png)
+![themes](docs/img/themes-apps.png)
 ![screens](docs/img/screens.png)
 ![apps and games](docs/img/apps.png)
 ![MeshCore](docs/img/meshcore.png)
@@ -50,7 +51,10 @@ corners)*
 - **Three matching themes** (*Settings › Display*): *Pub* (bottle green, brass, cream),
   *Retro* (warm brown, blued steel, cream) and *Digital* (black and blue). A theme also sets
   its watch face; the *Watch face* choice below lets you mix them. Near-black backgrounds
-  everywhere: on AMOLED, black pixels draw nothing.
+  everywhere: on AMOLED, black pixels draw nothing. Dithered gradient backgrounds (no visible
+  banding despite the 16-bit panel), rimmed cards and titles in the theme's own font.
+
+  ![Settings › Display in the three themes](docs/img/themes.png)
 - **Apps**: *Stopwatch* (laps), *Timer* (beeps and vibrates even with the screen off, then
   reopens), *Torch*, *Steps*, **Wi-Fi analyzer**, **WebRX** (listen to your OpenWebRX /
   OpenWebRX+ receivers over Wi-Fi on the watch speaker — [guide](docs/en/webrx.md)),
@@ -80,19 +84,25 @@ corners)*
 - Secure pairing (LE Secure Connections + 6-digit passkey), automatic reconnection.
 - **Energy screen**: battery gauge of the AXP2101, estimated average consumption, previous
   discharge, screen-on share.
+- **Power modes** *Normal*, *Saver* and *Night*, picked with a tap on the control center's
+  battery tile or in *Settings › Power modes* — [details](#power-modes).
+- **Hot-plug SD card**: MeshCore history, logs, maps, music and recordings. Clean eject,
+  sharing with the PC over USB, and **repair** of a card that became unreadable —
+  [details](#sd-card).
 - **MeshCore** on the LoRa radio (SX1262), EU/UK Narrow preset by default. The official
   MeshCore iPhone app connects over Bluetooth as a companion and sets the radio; the watch
   shows the latest messages, emoji included, and messages read on the watch are still
-  delivered to the app. Own vibration and a card at wake for a private message or a mention.
+  delivered to the app. Own vibration and a card at wake for a private message or a mention;
+  tapping a message opens its sheet (hops, signal, region) with **Reply**.
   Built-in or external antenna — [guide](docs/en/meshcore.md).
 - **GPS** (u-blox M10 GNSS): fix, position, satellites per constellation and signal, position
   in MeshCore adverts (can be turned off). Off, it draws nothing — [guide](docs/en/gps.md).
 - **Maps**: offline OpenStreetMap tiles from the SD card (MCLite / T-Deck layout), GPS position
   and heading, MeshCore nodes with a position, pan, pinch and double-tap zoom —
   [guide](docs/en/maps.md).
-- **Settings** by section: display, alerts, motion, Bluetooth, **Wi-Fi** (on/off, network
+- **Settings** by section: display (theme, watch face), alerts, motion, Bluetooth, **Wi-Fi** (on/off, network
   choice, transmit power 8 to 20 dBm, off below 30 %), **MeshCore** (on/off, antenna, TCP
-  server), SD card, **web server**, battery, update.
+  server), SD card, **web server**, power modes, battery, update.
 - **Global Wi-Fi** (control center and settings, up to 5 networks), shared with apps, next to
   Bluetooth. Password-protected **web server**: settings, update without turning Bluetooth
   off, SD card files. **MeshCore over TCP** (port 5000) for the app or meshterm —
@@ -118,6 +128,7 @@ corners)*
 | Button, screen off | short press | Wake up |
 | Button, not on the face | short press | Back to the watch face (in WebRX or Radio while listening: screen off, listening continues) |
 | Button, on the face | short press | Screen off |
+| BOOT button (bottom left) | press | **Voice**: say an app's name to open it ([guide](docs/en/voice.md)) |
 
 **Do not disturb**: notifications neither vibrate nor wake the screen and wait in the list;
 calls still ring. A moon shows on the watch face.
@@ -139,8 +150,9 @@ calls still ring. A moon shows on the watch face.
   network. Long press, or the gear of the choice = Wi-Fi settings.
 - **MeshCore**: a tap opens the MeshCore app; long press = turns MeshCore on or off (blue tile
   while it runs). A red badge shows the number of unread messages.
-- **Battery**: level in percent (green bolt while charging); a tap opens the Energy screen.
-  **Settings** opens the watch settings.
+- **Battery**: level in percent (green bolt while charging); a tap opens the **power mode**
+  choice (Normal, Saver, Night), a long press the Energy screen. **Settings** opens the watch
+  settings.
 - **Now playing**, **Settings**, **Battery**, **MeshCore** and **Torch** quit the app you came
   from (radio listening stops), like the usual back gesture.
 - **Brightness** and **volume**: two large sliders, like in Now playing. Touch the level you
@@ -152,6 +164,41 @@ calls still ring. A moon shows on the watch face.
   One exception: the *Tone* app's relay tone, played on demand, keeps its fixed level.
 - **Silent**: no sound at all (the amplifier stays off); vibrations still work. A crossed-out
   bell shows on the digital face. Touching the volume slider turns the sound back on.
+
+---
+
+## Power modes
+
+![Settings › Power modes](docs/img/power-modes.png)
+
+*(the watch screens on this page are shown in French)*
+
+| Mode | What changes |
+|---|---|
+| **Normal** | nothing: all your settings apply |
+| **Saver** | brightness capped at 40 %, double-tap wake off, Wi-Fi and GPS turned off on entry (you can turn them back on) |
+| **Night** | Saver, plus Bluetooth and raise to wake off; MeshCore too, unless *MeshCore at night* is checked |
+
+- **Automatic night** (on by default, 11 pm to 7 am): within the time window, watch lying flat
+  and still, screen off for 10 min. Night ends at the end of the window, or when you wake the
+  screen with the watch on the wrist (no longer flat). Never while the iPhone MeshCore app is
+  connected.
+- **Automatic saver**: below 20 %, on battery, until it charges.
+- A mode never changes your settings (except Wi-Fi and GPS, turned off as below 30 %):
+  everything comes back when you leave it. At night, MeshCore never vibrates.
+
+## SD card
+
+![Settings › SD card, unreadable card](docs/img/sd-repair.png)
+
+- **Hot plug**: the card is mounted as soon as it is inserted. *Settings › SD card* shows free
+  space and **Eject card**: the watch finishes its writes before powering the card down.
+- **Sharing with the PC**: with the watch on USB, the card shows up as a USB stick (the USB
+  console is off meanwhile); ejecting it on the PC gives it back to the watch.
+- **Unreadable card**: the watch vibrates and offers **Repair**. It looks for the FAT partition
+  whose table was lost and rewrites only the boot sector, without erasing anything. If no
+  partition is found, it offers to **format** the card (everything is erased, after
+  confirmation).
 
 ---
 

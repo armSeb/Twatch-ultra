@@ -103,6 +103,20 @@ Lance, sous AddressSanitizer et UBSan :
 - `check_i18n.py` : chaque chaîne `_()`/`N_()` a une traduction anglaise avec les mêmes
   spécificateurs printf dans le même ordre.
 
+## Captures de la documentation
+
+```bash
+tools/capture/build.sh
+```
+
+Compile sur le PC le vrai code de l'interface (`ui.c`, cadrans, apps, LVGL 9.2.2 cloné dans
+`/tmp/twatch-capture`) avec des données factices, rend chaque écran en mémoire et recompose
+les images de `docs/img/` (écrans en pleine taille, coins arrondis de la dalle). Les fonctions
+des pilotes sont remplacées automatiquement par des fonctions vides ; les données de
+démonstration (messages MeshCore, carte SD, batterie) sont dans
+`tools/capture/stubs_extra.c`, le scénario dans `tools/capture/script.c`. Pré-requis : gcc,
+zlib, Python 3 avec Pillow.
+
 ## Dépannage
 
 - **Plantage** : le core dump reste en flash.

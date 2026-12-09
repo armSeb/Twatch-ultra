@@ -126,6 +126,8 @@ swipe down or the button closes the card.
 
 ### Alerts: private messages and mentions
 
+![Alert card for a mention, conversation, message sheet with Reply](../img/meshcore-alert.png)
+
 A **private message**, or a **mention** of your node on a channel or a room (`@[node name]`, as
 the MeshCore app inserts it), makes the watch vibrate with its own pattern: **short, short,
 long** (iPhone notifications are two equal pulses).

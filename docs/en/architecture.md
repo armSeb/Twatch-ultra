@@ -190,6 +190,16 @@ first boot) but no battery current. The *Battery* screen therefore estimates the
 consumption from the fall of that percentage over the current discharge (1 % ≈ 11 mAh), and
 keeps the previous discharge and the screen-on share in NVS.
 
+### Power modes (`pmode.c`)
+
+Normal, Saver and Night (see the [README](../../README.md#power-modes)). The chosen mode is
+stored; the automation can override it (night: time window, watch flat and still, two checks
+5 min apart after 10 min with the screen off; saver: below 20 % on battery). Subsystems never
+read the affected settings directly but go through `pmode_tap_wake()`, `pmode_wrist_wake()`,
+`pmode_brightness()` and `pmode_ble_allowed()`: a mode never rewrites a setting, and
+everything comes back when leaving it. The economical BLE parameters and the MeshCore app's
+fast link do not depend on the mode.
+
 ## Motion sensor (`motion.c`)
 
 The BHI260AP is a programmable sensor hub. When *Raise to wake* or the *Step counter* is on,

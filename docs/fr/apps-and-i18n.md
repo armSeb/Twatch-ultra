@@ -51,7 +51,12 @@ typedef struct app_s {
 
 ### Briques (`ui_kit.h`)
 
-Palette `C_BG`, `C_FG`, `C_DIM`, `C_OFF`, `C_CARD`, `C_ACC`, `C_OK`, `C_WARN`, `C_BAD` ;
+Palette du thème actif (`g_ui_pal`, changée avec le thème) : `C_BG`, `C_FG`, `C_DIM`,
+`C_OFF`, `C_CARD`, `C_ACC`, `C_ACC_HI` (accent pressé), `C_SEL` (fond sélectionné),
+`C_ON_ACC` (texte sur l'accent), plus `C_OK`, `C_WARN`, `C_BAD`. Ne jamais écrire une couleur
+d'accent en dur : l'app doit suivre les thèmes Pub, Rétro et Digital. `ui_bg(obj, y, h)` pour
+un panneau opaque (dégradé tramé du thème, jamais un aplat `C_BG`), `ui_card()` pour une
+carte, `ui_acc_fill()` pour un bouton à bascule ;
 icônes `SYM_*` ; `ui_label`, `ui_button`, `ui_container`, `ui_segmented`, `ui_header`,
 `ui_toast`, `ui_bubble` (laisse les gestes atteindre l'écran à travers un objet enfant).
 
