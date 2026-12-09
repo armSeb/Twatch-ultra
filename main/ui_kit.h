@@ -10,13 +10,20 @@
 #include "fonts/fonts.h"
 #include "ui_geom.h"
 
-/* palette système */
-#define C_BG    lv_color_hex(0x000000)
-#define C_FG    lv_color_hex(0xF2F2F2)
-#define C_DIM   lv_color_hex(0x8A8F98)
-#define C_OFF   lv_color_hex(0x3A3D44)
-#define C_CARD  lv_color_hex(0x1A1D23)
-#define C_ACC   lv_color_hex(0x3B82F6)
+/* palette système : celle du thème actif (ui_theme_set). Les couleurs
+ * d'état (C_OK, C_WARN, C_BAD) ne changent pas d'un thème à l'autre. */
+typedef struct {
+    lv_color_t bg, fg, dim, off, card, acc, on_acc;   /* on_acc : texte posé sur C_ACC */
+} ui_pal_t;
+extern ui_pal_t g_ui_pal;
+enum { THEME_PUB = 0, THEME_RETRO, THEME_DIGITAL, THEME_N };
+#define C_BG     (g_ui_pal.bg)
+#define C_FG     (g_ui_pal.fg)
+#define C_DIM    (g_ui_pal.dim)
+#define C_OFF    (g_ui_pal.off)
+#define C_CARD   (g_ui_pal.card)
+#define C_ACC    (g_ui_pal.acc)
+#define C_ON_ACC (g_ui_pal.on_acc)
 #define C_OK    lv_color_hex(0x22C55E)
 #define C_WARN  lv_color_hex(0xF59E0B)
 #define C_BAD   lv_color_hex(0xEF4444)
@@ -59,6 +66,8 @@ lv_obj_t *ui_screen(void);
 lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color, const char *text);
 lv_obj_t *ui_button(lv_obj_t *parent, const char *text, lv_color_t bg, lv_event_cb_t cb, void *user_data);
 lv_obj_t *ui_container(lv_obj_t *parent);
+/* fond accent (on) ou off_bg, texte des labels enfants assorti (C_ON_ACC sur l'accent) */
+void      ui_acc_fill(lv_obj_t *obj, bool on, lv_color_t off_bg);
 void      ui_bubble(lv_obj_t *obj);          /* laisse remonter les gestes au parent */
 void      ui_toast(const char *text);        /* message bref par-dessus n'importe quel écran */
 /* en-tête « ‹ Titre » qui ramène à l'écran d'origine ; renvoie la hauteur occupée */

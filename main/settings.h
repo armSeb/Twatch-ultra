@@ -43,6 +43,7 @@ typedef struct {
     uint8_t night_to;         /* … heure de fin 0..23 */
     bool    night_lora;       /* MeshCore reste allumé la nuit */
     bool    eco_auto;         /* économie automatique sous 20 % */
+    uint8_t theme;            /* thème de l'interface : THEME_* (ui_kit.h) */
     bool    mesh_alert;       /* MeshCore : vibration + carte pour un message privé ou une mention */
 } settings_t;
 

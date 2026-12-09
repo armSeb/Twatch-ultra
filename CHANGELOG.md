@@ -2,6 +2,17 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.9.0 — 2026-12-09
+
+- Themes: *Pub* (bottle green, brass, cream), *Retro* (warm brown, blued steel, cream) and
+  *Digital* (black and blue, the previous look and the default). Chosen in *Settings › Display*
+  with three preview tiles; a theme also sets its watch face, and the *Watch face* choice below
+  still lets you mix them. Also settable from the web server. Every screen is rebuilt in the new
+  colours without a restart. Text on accent fills (buttons, control-center tiles, selected
+  choices) switches to a dark colour where the accent is light.
+- The long press on the watch face no longer opens the face choice (it was often triggered by
+  accident).
+
 ## 0.8.7 — 2026-12-08
 
 - Keyboard: automatic capital after a prefilled reply mention (« @[name] »), as at the start of a

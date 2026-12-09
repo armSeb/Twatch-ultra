@@ -64,6 +64,39 @@ static lv_obj_t *q_bri;
 /* cadran */
 static lv_obj_t *w_digital, *w_classic, *w_pub, *w_scr, *w_dnd;
 enum { FACE_CLASSIC = 0, FACE_DIGITAL = 1, FACE_PUB = 2 };
+
+/* Thèmes : palettes tirées des cadrans, fonds presque noirs (AMOLED).
+ * L'accent sert de texte sur fond sombre et de fond sous on_acc. */
+#define PAL_DIGITAL { .bg = LV_COLOR_MAKE(0x00, 0x00, 0x00), .fg = LV_COLOR_MAKE(0xF2, 0xF2, 0xF2), \
+                      .dim = LV_COLOR_MAKE(0x8A, 0x8F, 0x98), .off = LV_COLOR_MAKE(0x3A, 0x3D, 0x44), \
+                      .card = LV_COLOR_MAKE(0x1A, 0x1D, 0x23), .acc = LV_COLOR_MAKE(0x3B, 0x82, 0xF6), \
+                      .on_acc = LV_COLOR_MAKE(0xF2, 0xF2, 0xF2) }
+static const ui_pal_t THEMES[THEME_N] = {
+    [THEME_PUB] = { .bg = LV_COLOR_MAKE(0x03, 0x10, 0x0A), .fg = LV_COLOR_MAKE(0xEF, 0xE2, 0xC2),     /* crème */
+                    .dim = LV_COLOR_MAKE(0x9A, 0xAE, 0x96), .off = LV_COLOR_MAKE(0x2A, 0x55, 0x3D),
+                    .card = LV_COLOR_MAKE(0x12, 0x3E, 0x28),                                         /* vert bouteille */
+                    .acc = LV_COLOR_MAKE(0xC9, 0xA2, 0x4A),                                          /* laiton */
+                    .on_acc = LV_COLOR_MAKE(0x08, 0x17, 0x0F) },
+    [THEME_RETRO] = { .bg = LV_COLOR_MAKE(0x0A, 0x08, 0x06), .fg = LV_COLOR_MAKE(0xF4, 0xEC, 0xD6),   /* lume */
+                      .dim = LV_COLOR_MAKE(0xA5, 0x96, 0x7A), .off = LV_COLOR_MAKE(0x4E, 0x42, 0x32),
+                      .card = LV_COLOR_MAKE(0x2E, 0x26, 0x1C),                                       /* brun chaud */
+                      .acc = LV_COLOR_MAKE(0x6F, 0x92, 0xD8),                                        /* acier bleui */
+                      .on_acc = LV_COLOR_MAKE(0x0A, 0x08, 0x06) },
+    [THEME_DIGITAL] = PAL_DIGITAL,
+};
+ui_pal_t g_ui_pal = PAL_DIGITAL;
+static const char *const THEME_NAMES[THEME_N] = { N_("Pub"), N_("Rétro"), N_("Digital") };
+static const uint8_t THEME_FACE[THEME_N] = { FACE_PUB, FACE_CLASSIC, FACE_DIGITAL };
+
+/* palette active + thème LVGL (interrupteurs, curseurs) à la même couleur */
+static void theme_activate(void)
+{
+    uint8_t t = settings_get()->theme;
+    g_ui_pal = THEMES[t < THEME_N ? t : THEME_DIGITAL];
+    lv_display_t *disp = lv_display_get_default();
+    lv_theme_t *th = lv_theme_default_init(disp, C_ACC, lv_color_hex(0x6B7280), true, &font_text);
+    lv_display_set_theme(disp, th);
+}
 static lv_obj_t *w_time, *w_date, *w_ble, *w_batt, *w_notif, *w_steps;
 /* liste */
 static lv_obj_t *l_list;
@@ -350,7 +383,7 @@ static lv_obj_t *mk_button(lv_obj_t *p, const char *txt, lv_color_t bg, lv_event
     lv_obj_set_style_shadow_width(b, 0, 0);
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
     bubble(b);
-    lv_obj_t *l = mk_label(b, &font_text, C_FG, txt);
+    lv_obj_t *l = mk_label(b, &font_text, lv_color_eq(bg, C_ACC) ? C_ON_ACC : C_FG, txt);
     lv_obj_center(l);
     return b;
 }
@@ -370,6 +403,16 @@ lv_obj_t *ui_screen(void) { return mk_screen(); }
 lv_obj_t *ui_label(lv_obj_t *p, const lv_font_t *f, lv_color_t c, const char *t) { return mk_label(p, f, c, t); }
 lv_obj_t *ui_button(lv_obj_t *p, const char *t, lv_color_t bg, lv_event_cb_t cb, void *ud) { return mk_button(p, t, bg, cb, ud); }
 lv_obj_t *ui_container(lv_obj_t *p) { return mk_container(p); }
+
+void ui_acc_fill(lv_obj_t *o, bool on, lv_color_t off_bg)
+{
+    lv_obj_set_style_bg_color(o, on ? C_ACC : off_bg, 0);
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(o, i);
+        if (lv_obj_check_type(c, &lv_label_class)) lv_obj_set_style_text_color(c, on ? C_ON_ACC : C_FG, 0);
+    }
+}
 void      ui_bubble(lv_obj_t *o) { bubble(o); }
 
 static const char *cat_icon(uint8_t cat)
@@ -447,7 +490,6 @@ static bool is_menu_group(scr_id_t id) { return group_of(id) == G_MENU; }
 
 static void release_group(int g);
 static void build_launcher(void);
-static void watch_long_cb(lv_event_t *ev);
 static void build_quick(void);
 static void app_build(const app_t *a);
 
@@ -705,7 +747,6 @@ static void build_watch(void)
 
     /* cadrans analogiques : créés par apply_face() selon le réglage */
     w_scr = s;
-    lv_obj_add_event_cb(s, watch_long_cb, LV_EVENT_LONG_PRESSED, NULL);
     apply_face();
     w_clock_t = lv_timer_create(clock_timer_cb, 1000, NULL);
 }
@@ -1473,6 +1514,63 @@ static void menu_face_cb(lv_event_t *ev)
     watch_refresh_status();
 }
 
+/* Thème : palette + cadran assorti (le choix « Cadran » permet ensuite de
+ * mélanger), puis tout est reconstruit aux nouvelles couleurs. */
+static void rebuild_async(void *arg);
+static void menu_theme_cb(lv_event_t *ev)
+{
+    uint8_t t = (uint8_t)(uintptr_t)lv_event_get_user_data(ev);
+    settings_t *st = settings_get();
+    if (t >= THEME_N || (t == st->theme && st->watchface == THEME_FACE[t])) return;
+    st->theme = t;
+    st->watchface = THEME_FACE[t];
+    settings_save();
+    theme_activate();
+    lv_async_call(rebuild_async, NULL);     /* pas pendant l'événement du bouton touché */
+}
+
+/* vignette d'un thème : son cadran en miniature et ses couleurs */
+static void mk_theme_tile(lv_obj_t *row, uint8_t t)
+{
+    const ui_pal_t *p = &THEMES[t];
+    lv_obj_t *b = lv_button_create(row);
+    lv_obj_set_size(b, lv_pct(31), S(92));
+    lv_obj_set_style_bg_color(b, p->card, 0);
+    lv_obj_set_style_radius(b, S(12), 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_set_style_border_width(b, S(3), 0);
+    lv_obj_set_style_border_color(b, t == settings_get()->theme ? C_ACC : p->card, 0);
+    lv_obj_set_style_bg_color(b, p->off, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(b, menu_theme_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)t);
+    bubble(b);
+    lv_obj_t *dial = mk_container(b);
+    lv_obj_set_size(dial, S(44), S(44));
+    lv_obj_align(dial, LV_ALIGN_TOP_MID, 0, S(9));
+    lv_obj_set_style_radius(dial, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(dial, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(dial, p->bg, 0);
+    lv_obj_set_style_border_width(dial, S(3), 0);
+    lv_obj_set_style_border_color(dial, p->acc, 0);
+    lv_obj_remove_flag(dial, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    /* aiguilles simplifiées : heure vers le haut, minutes vers 3 h */
+    lv_obj_t *h = mk_container(dial);
+    lv_obj_set_size(h, S(3), S(14));
+    lv_obj_align(h, LV_ALIGN_CENTER, 0, -S(6));
+    lv_obj_t *m = mk_container(dial);
+    lv_obj_set_size(m, S(16), S(3));
+    lv_obj_align(m, LV_ALIGN_CENTER, S(7), 0);
+    lv_obj_t *hands[2] = { h, m };
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_opa(hands[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(hands[i], i ? p->acc : p->fg, 0);
+        lv_obj_set_style_radius(hands[i], S(2), 0);
+        lv_obj_remove_flag(hands[i], LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    }
+    lv_obj_t *l = mk_label(b, &font_text, p->fg, _(THEME_NAMES[t]));
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -S(6));
+}
+
 /* Changement de langue : tous les écrans sont reconstruits dans la nouvelle
  * langue (pas de redémarrage), puis on revient sur la page Affichage.
  * Différé : on ne détruit pas le bouton dont on traite l'événement. */
@@ -1485,7 +1583,9 @@ static void build_pair(void);
 static void build_about(void);
 static void release_group(int g);
 
-static void relang_async(void *arg)
+/* Langue ou thème changé : tous les écrans sont reconstruits (pas de
+ * redémarrage), puis on revient sur l'écran courant. */
+static void rebuild_async(void *arg)
 {
     crashlog_mark('L', s_cur, 0);
     scr_id_t back = s_cur;
@@ -1523,7 +1623,7 @@ static void menu_lang_cb(lv_event_t *ev)
     settings_get()->lang = (uint8_t)i;
     settings_save();
     i18n_set((int)i);
-    lv_async_call(relang_async, NULL);
+    lv_async_call(rebuild_async, NULL);
 }
 
 /* ouvre un écran en mémorisant d'où l'on vient (pour « ‹ » et →) */
@@ -1791,6 +1891,7 @@ static lv_obj_t *mk_segmented(lv_obj_t *col, const char *const *map, lv_event_cb
     lv_obj_set_style_bg_color(m, C_CARD, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(m, C_ACC, LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_text_color(m, C_FG, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(m, C_ON_ACC, LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_text_font(m, &font_text, LV_PART_ITEMS);
     lv_obj_set_style_radius(m, S(8), LV_PART_ITEMS);
     lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
@@ -1931,7 +2032,10 @@ static void menu_refresh_summaries(void)
     char b[64];
     const char *face = FACE_NAMES[0];
     for (int i = 0; i < 3; i++) if (FACE_ORDER[i] == st->watchface) face = FACE_NAMES[i];
-    snprintf(b, sizeof(b), _("Cadran %s · veille %u s"), _(face), st->screen_timeout_s);
+    uint8_t th = st->theme < THEME_N ? st->theme : THEME_DIGITAL;
+    if (THEME_FACE[th] == st->watchface)
+        snprintf(b, sizeof(b), _("Thème %s · veille %u s"), _(THEME_NAMES[th]), st->screen_timeout_s);
+    else snprintf(b, sizeof(b), _("Thème %s · cadran %s"), _(THEME_NAMES[th]), _(face));
     lv_label_set_text(m_sum[0], b);
 
     snprintf(b, sizeof(b), "%s%s%s", st->vibrate ? _("Vibreur") : _("Sans vibreur"),
@@ -2168,6 +2272,13 @@ static void build_menu(void)
 
     /* ---- affichage ---- */
     col = mk_page(SCR_SET_DISP, _("Affichage"));
+    mk_section(col, _("THÈME"));
+    lv_obj_t *trow = mk_container(col);
+    lv_obj_set_size(trow, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(trow, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(trow, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_remove_flag(trow, LV_OBJ_FLAG_SCROLLABLE);
+    for (uint8_t t = 0; t < THEME_N; t++) mk_theme_tile(trow, t);
     mk_section(col, _("CADRAN"));
     static const char *face_map[4];
     for (int i = 0; i < 3; i++) face_map[i] = _(FACE_NAMES[i]);
@@ -2439,7 +2550,7 @@ static void ota_ui_running(void)
     lv_obj_set_style_text_color(o_status, C_DIM, 0);
     lv_label_set_text(o_status, _("Puis ouvrir\nhttp://192.168.4.1"));
     lv_label_set_text(lv_obj_get_child(o_btn, 0), _("Annuler"));
-    lv_obj_set_style_bg_color(o_btn, C_OFF, 0);
+    ui_acc_fill(o_btn, false, C_OFF);
     if (o_prev) lv_obj_add_flag(o_prev, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -2466,7 +2577,7 @@ static void ota_ui_idle(void)
     lv_label_set_text(o_status, "");
     lv_obj_add_flag(o_bar, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(lv_obj_get_child(o_btn, 0), with_sym(LV_SYMBOL_REFRESH, _("Démarrer")));
-    lv_obj_set_style_bg_color(o_btn, C_ACC, 0);
+    ui_acc_fill(o_btn, true, C_OFF);
     const char *pv = o_app != O_APP_NONE ? NULL : ota_other_version();
     if (o_prev && pv) {
         char t[64];
@@ -3576,7 +3687,7 @@ static void q_esheet_refresh(void);
 static void q_set_tile(int i, bool on)
 {
     if (!q_tile[i]) return;
-    lv_obj_set_style_bg_color(q_tile[i], on ? C_ACC : C_CARD, 0);
+    ui_acc_fill(q_tile[i], on, C_CARD);
 }
 
 /* pastille rouge : non lus MeshCore (contacts + canaux) */
@@ -3746,7 +3857,7 @@ static void q_sheet_refresh(void)
     bool on = wifi_user_on(), ap = wifi_ap_mode();
     int cur = !on ? 0 : ap ? 2 : 1;
     for (int i = 0; i < 3; i++)
-        lv_obj_set_style_bg_color(q_sh_opt[i], i == cur ? C_ACC : C_CARD, 0);
+        ui_acc_fill(q_sh_opt[i], i == cur, C_CARD);
     char b[160];
     if (!on && !(ws.holders & WIFI_HOLD_CONNECT)) b[0] = 0;
     else if (ws.ap) snprintf(b, sizeof b, _("Réseau %s\nMot de passe %s\nhttp://%s/\n%u appareil(s) connecté(s)"),
@@ -3837,7 +3948,7 @@ static void q_esheet_refresh(void)
     if (!q_esheet || lv_obj_has_flag(q_esheet, LV_OBJ_FLAG_HIDDEN)) return;
     pmode_t cur = pmode_get();
     for (int i = 0; i < 3; i++)
-        lv_obj_set_style_bg_color(q_esh_opt[i], i == (int)cur ? C_ACC : C_CARD, 0);
+        ui_acc_fill(q_esh_opt[i], i == (int)cur, C_CARD);
     char b[200];
     pmode_info_text(b, sizeof b);
     lv_label_set_text(q_esh_info, strchr(b, '\n') ? strchr(b, '\n') + 1 : b);
@@ -4341,23 +4452,13 @@ bool ui_on_app_event(int32_t ev)
 }
 
 /* ------------------------------------------------------------------ */
-/* Appui long sur le cadran : choix du cadran (Affichage)               */
-/* ------------------------------------------------------------------ */
-static void watch_long_cb(lv_event_t *ev)
-{
-    if (s_cur != SCR_WATCH) return;
-    power_vibrate(VIB_SHORT);
-    nav_open(SCR_SET_DISP, LV_SCR_LOAD_ANIM_MOVE_LEFT);
-}
-
-/* ------------------------------------------------------------------ */
 /* API                                                                  */
 /* ------------------------------------------------------------------ */
 void ui_init(void)
 {
     lv_display_t *disp = lv_display_get_default();
-    lv_theme_t *th = lv_theme_default_init(disp, C_ACC, lv_color_hex(0x6B7280), true, &font_text);
-    lv_display_set_theme(disp, th);
+    (void)disp;
+    theme_activate();
     i18n_set(settings_get()->lang);
     emoji_init();                             /* sans pack : les émojis ne s'affichent pas, le reste oui */
 
@@ -4714,8 +4815,9 @@ void ui_apply_settings(const settings_t *n)
         menu_web_refresh();
         if (s_cur == SCR_MENU) menu_refresh_summaries();
     }
-    if (n->lang != o.lang) {
+    if (n->theme != o.theme) theme_activate();
+    if (n->lang != o.lang || n->theme != o.theme) {
         i18n_set(n->lang);
-        lv_async_call(relang_async, NULL);
+        lv_async_call(rebuild_async, NULL);
     }
 }

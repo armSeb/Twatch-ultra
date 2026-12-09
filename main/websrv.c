@@ -537,6 +537,7 @@ enum { F_BOOL, F_U8, F_LIST };
 static const field_t FIELDS[] = {
     { "bright", FO(brightness),       F_U8,   10, 255 },
     { "tmo",    FO(screen_timeout_s), F_LIST, 0, 0 },
+    { "theme",  FO(theme),            F_U8,   0, 2 },
     { "face",   FO(watchface),        F_U8,   0, 2 },
     { "lang",   FO(lang),             F_U8,   0, 1 },
     { "vib",    FO(vibrate),          F_BOOL, 0, 1 },

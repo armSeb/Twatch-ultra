@@ -1060,7 +1060,7 @@ static void add_row(int i)
     if (cv->unread) {
         char u[8];
         snprintf(u, sizeof u, "%u", cv->unread > 99 ? 99 : cv->unread);
-        lv_obj_t *b = ui_label(r, &font_small, lv_color_white(), u);
+        lv_obj_t *b = ui_label(r, &font_small, C_ON_ACC, u);
         lv_obj_set_style_bg_color(b, C_ACC, 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);

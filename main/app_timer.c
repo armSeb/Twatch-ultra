@@ -77,10 +77,10 @@ static void refresh(void)
     lv_obj_t *rl = lv_obj_get_child(v_right, 0);
     if (s_done) {
         lv_label_set_text(rl, "OK");
-        lv_obj_set_style_bg_color(v_right, C_ACC, 0);
+        ui_acc_fill(v_right, true, C_OK);
     } else {
         lv_label_set_text(rl, s_run ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-        lv_obj_set_style_bg_color(v_right, s_run ? C_WARN : C_OK, 0);
+        ui_acc_fill(v_right, false, s_run ? C_WARN : C_OK);
     }
     lv_label_set_text(lv_obj_get_child(v_left, 0), idle ? "+1 min" : _("Annuler"));
 }
