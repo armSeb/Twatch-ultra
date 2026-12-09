@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.10.3 — 2026-12-09
+
+- Retro watch face: no more black square around the dial on the theme's gradient background (the
+  baked image of the face now carries the background, dithered in step with the screen).
+- Documentation: themes, power modes, SD card repair, MeshCore alerts; screenshots rendered on
+  the PC from the real UI code (`tools/capture/build.sh`).
+
 ## 0.10.2 — 2026-12-09
 
 - Cards and buttons get their gradient back, dithered like the background (LVGL draws the

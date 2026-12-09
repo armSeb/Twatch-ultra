@@ -449,7 +449,8 @@ static inline uint16_t dith_ch(uint32_t v256, uint32_t max, uint8_t th)
 static void bg_draw_cb(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_current_target(e);
-    int y0 = (int)(intptr_t)lv_event_get_user_data(e);
+    uint32_t ud = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+    int y0 = (int)(ud & 0xFFFF), phx = (int)(ud >> 16 & 3), phy = (int)(ud >> 18 & 3);
     lv_layer_t *layer = lv_event_get_layer(e);
     lv_draw_buf_t *db = layer->draw_buf;
     if (!db || layer->color_format != LV_COLOR_FORMAT_RGB565 || db->header.cf != LV_COLOR_FORMAT_RGB565) return;
@@ -471,18 +472,20 @@ static void bg_draw_cb(lv_event_t *e)
                 uint32_t k = (uint32_t)gy * 256 / BG_GRAD_H;      /* 0 = haut, 256 = bas */
                 uint32_t r = t.red * (256 - k) + b.red * k, g = t.green * (256 - k) + b.green * k,
                          bl = t.blue * (256 - k) + b.blue * k;
-                const uint8_t *th = BAYER4[(y - co.y1) & 3];
+                const uint8_t *th = BAYER4[(y - co.y1 + phy) & 3];
                 for (int i = 0; i < 4; i++)
                     pat[i] = (uint16_t)(dith_ch(r, 31, th[i]) << 11 | dith_ch(g, 63, th[i]) << 5 | dith_ch(bl, 31, th[i]));
             }
             uint16_t *d = (uint16_t *)(db->data + (size_t)(y - layer->buf_area.y1) * dstride) - layer->buf_area.x1;
-            int ph = (int)((a.x1 - co.x1) & 3);
+            int ph = (int)((a.x1 - co.x1 + phx) & 3);
             for (int32_t x = a.x1; x <= a.x2; x++) { d[x] = pat[ph]; ph = (ph + 1) & 3; }
         }
     }
     lv_event_stop_processing(e);                      /* fond déjà dessiné */
 }
-void ui_bg(lv_obj_t *o, int y, int h)
+void ui_bg(lv_obj_t *o, int y, int h) { ui_bg_at(o, y, h, 0, 0); }
+
+void ui_bg_at(lv_obj_t *o, int y, int h, int ox, int oy)
 {
     int y0 = y + UI_PAD_Y;                       /* depuis le bord de la dalle */
     if (y0 < 0) y0 = 0;
@@ -494,7 +497,8 @@ void ui_bg(lv_obj_t *o, int y, int h)
         return;
     }
     /* dessin tramé (sans paliers) ; le dégradé LVGL ci-dessous reste en secours */
-    lv_obj_add_event_cb(o, bg_draw_cb, LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS, (void *)(intptr_t)y0);
+    uint32_t ud = (uint32_t)y0 | (uint32_t)(ox & 3) << 16 | (uint32_t)(oy & 3) << 18;
+    lv_obj_add_event_cb(o, bg_draw_cb, LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS, (void *)(uintptr_t)ud);
     lv_obj_set_style_bg_color(o, lv_color_mix(C_BG, g_ui_pal.top, (uint8_t)(y0 * 255 / BG_GRAD_H)), 0);
     lv_obj_set_style_bg_grad_color(o, C_BG, 0);
     lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);

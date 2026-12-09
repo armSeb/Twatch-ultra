@@ -81,6 +81,9 @@ void      ui_acc_fill(lv_obj_t *obj, bool on, lv_color_t off_bg);
 /* fond opaque du thème (dégradé du haut de l'écran) pour un panneau posé à y
  * (coordonnées de l'écran, sous la marge) ; remplace bg_color = C_BG */
 void      ui_bg(lv_obj_t *obj, int y, int h);
+/* idem pour un objet dessiné hors écran (image figée d'un cadran) qui sera
+ * affiché en (ox, oy) : la trame raccorde avec celle de l'écran */
+void      ui_bg_at(lv_obj_t *obj, int y, int h, int ox, int oy);
 /* style « carte » du thème : dégradé vertical et liseré (sur fond C_CARD) */
 void      ui_card(lv_obj_t *obj);
 void      ui_bubble(lv_obj_t *obj);          /* laisse remonter les gestes au parent */

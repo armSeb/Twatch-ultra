@@ -2,6 +2,8 @@
  * face_bake.c — voir face_bake.h.
  */
 #include "face_bake.h"
+#include "ui_kit.h"
+#include "ui_geom.h"
 #include "src/misc/lv_area_private.h"   /* lv_area_intersect */
 #include "src/draw/lv_draw_private.h"    /* état des tâches de dessin */
 #include <string.h>
@@ -203,6 +205,13 @@ lv_obj_t *face_bake_create(lv_obj_t *holder)
     lv_obj_remove_style_all(b->base);
     lv_obj_set_size(b->base, w, h);
     lv_obj_set_pos(b->base, 0, 0);
+    /* L'image est opaque (RGB565) : elle porte le fond du thème à l'endroit
+     * où elle sera affichée, sinon le dégradé de l'écran y laisserait un
+     * carré noir autour d'un cadran rond. */
+    lv_area_t hc;
+    lv_obj_get_coords(holder, &hc);
+    lv_obj_set_style_bg_opa(b->base, LV_OPA_COVER, 0);
+    ui_bg_at(b->base, hc.y1 - UI_PAD_Y, h, hc.x1, hc.y1);
 
     b->view = lv_obj_create(holder);
     lv_obj_remove_style_all(b->view);
