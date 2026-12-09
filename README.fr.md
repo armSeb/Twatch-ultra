@@ -14,6 +14,7 @@ le matériel de l'Ultra. Les apps qui dépendaient d'un matériel absent de l'Ul
 Priorités, dans l'ordre : **stabilité**, **autonomie**, **finition**.
 
 ![cadrans](docs/img/faces.png)
+![thèmes](docs/img/themes-apps.png)
 ![écrans](docs/img/screens.png)
 ![apps et jeux](docs/img/apps.png)
 ![MeshCore](docs/img/meshcore.png)
@@ -53,7 +54,11 @@ arrondis de la dalle)*
 - **Trois thèmes assortis** (*Réglages › Affichage*) : *Pub* (vert bouteille, laiton, crème),
   *Rétro* (brun chaud, acier bleui, crème) et *Digital* (noir et bleu). Un thème met aussi
   son cadran ; le choix *Cadran* juste dessous permet de mélanger. Fonds presque noirs
-  partout : sur un AMOLED, un pixel noir ne consomme rien.
+  partout : sur un AMOLED, un pixel noir ne consomme rien. Fonds en dégradé tramé (pas de
+  bandes visibles malgré les 16 bits de la dalle), cartes à liseré et titres dans la police
+  du thème.
+
+  ![Réglages › Affichage dans les trois thèmes](docs/img/themes.png)
 - **Apps** : *Chrono* (tours), *Minuteur* (sonne et vibre même écran éteint, puis se
   rouvre), *Lampe*, *Pas*, **Analyseur Wi-Fi**, **WebRX** (écoute de vos récepteurs
   OpenWebRX / OpenWebRX+ par Wi-Fi sur le haut-parleur — [guide](docs/fr/webrx.md)),
@@ -86,19 +91,25 @@ arrondis de la dalle)*
 - Appairage sécurisé (LE Secure Connections + code à 6 chiffres), reconnexion automatique.
 - **Écran Énergie** : jauge de l'AXP2101, consommation moyenne estimée, décharge précédente,
   part du temps écran allumé.
+- **Modes d'énergie** *Normal*, *Éco* et *Nuit*, choisis d'un toucher sur la tuile batterie du
+  centre de contrôle ou dans *Réglages › Modes d'énergie* — [détails](#modes-dénergie).
+- **Carte SD** branchée à chaud : historique MeshCore, journaux, cartes, musiques et
+  enregistrements. Éjection propre, partage avec le PC par l'USB, et **réparation** d'une carte
+  devenue illisible — [détails](#carte-sd).
 - **MeshCore** sur la radio LoRa (SX1262), préréglage EU/UK Narrow par défaut. L'appli
   MeshCore officielle de l'iPhone se connecte en Bluetooth comme compagnon et règle la radio ;
   la montre affiche les derniers messages, emoji compris, et un message lu sur la montre est
   quand même transmis à l'appli. Vibration à part et carte à l'allumage pour un message privé
-  ou une mention. Antenne intégrée ou externe — [guide](docs/fr/meshcore.md).
+  ou une mention ; toucher un message ouvre sa fiche (sauts, signal, région) avec **Répondre**.
+  Antenne intégrée ou externe — [guide](docs/fr/meshcore.md).
 - **GPS** (GNSS u-blox M10) : fix, position, satellites par constellation et signal, position
   dans les annonces MeshCore (désactivable). Coupé, il ne consomme rien — [guide](docs/fr/gps.md).
 - **Cartes** : tuiles OpenStreetMap hors ligne sur la carte SD (format MCLite / T-Deck), position
   et cap du GPS, nœuds MeshCore positionnés, déplacement, pincement et double toucher pour
   zoomer — [guide](docs/fr/maps.md).
-- **Réglages** par section : affichage, alertes, mouvement, Bluetooth, **Wi-Fi** (marche,
+- **Réglages** par section : affichage (thème, cadran), alertes, mouvement, Bluetooth, **Wi-Fi** (marche,
   choix du réseau, puissance d'émission 8 à 20 dBm, coupure sous 30 %), **MeshCore**
-  (activation, antenne, serveur TCP), carte SD, **serveur web**, batterie, mise à jour.
+  (activation, antenne, serveur TCP), carte SD, **serveur web**, modes d'énergie, batterie, mise à jour.
 - **Wi-Fi global** (centre de contrôle et réglages, jusqu'à 5 réseaux), partagé avec les apps,
   à côté du Bluetooth. **Serveur web** protégé par mot de passe : réglages, mise à jour sans
   couper le Bluetooth, fichiers de la carte SD. **MeshCore en TCP** (port 5000) pour l'app ou
@@ -124,6 +135,7 @@ arrondis de la dalle)*
 | Bouton, écran éteint | appui court | Réveil |
 | Bouton, hors du cadran | appui court | Retour au cadran (dans WebRX ou Radio en écoute : écran éteint, l'écoute continue) |
 | Bouton, sur le cadran | appui court | Écran éteint |
+| Bouton BOOT (bas gauche) | appui | **Voix** : dire le nom d'une appli pour l'ouvrir ([guide](docs/fr/voice.md)) |
 
 **Ne pas déranger** : les notifications ne vibrent pas, n'allument pas l'écran et attendent
 dans la liste ; les appels sonnent toujours. Une lune s'affiche sur le cadran.
@@ -145,8 +157,9 @@ dans la liste ; les appels sonnent toujours. Une lune s'affiche sur le cadran.
   La tuile affiche le réseau. Appui long, ou la roue dentée du choix = réglages Wi-Fi.
 - **MeshCore** : un toucher ouvre l'app MeshCore ; appui long = allume ou coupe MeshCore
   (tuile bleue quand il tourne). Une pastille rouge donne le nombre de messages non lus.
-- **Batterie** : niveau en pourcentage (éclair vert en charge) ; un toucher ouvre l'écran
-  Énergie. **Réglages** ouvre les réglages de la montre.
+- **Batterie** : niveau en pourcentage (éclair vert en charge) ; un toucher ouvre le choix du
+  **mode d'énergie** (Normal, Économie, Nuit), un appui long l'écran Énergie. **Réglages**
+  ouvre les réglages de la montre.
 - **Lecture**, **Réglages**, **Batterie**, **MeshCore** et **Lampe** quittent l'app d'où l'on
   vient (l'écoute radio s'arrête), comme le retour habituel.
 - **Luminosité** et **volume** : deux grands curseurs, comme dans Lecture. On touche le niveau
@@ -159,6 +172,40 @@ dans la liste ; les appels sonnent toujours. Une lune s'affiche sur le cadran.
   à la demande pour ouvrir un relais, garde son niveau fixe.
 - **Silencieux** : plus aucun son (l'ampli reste coupé), les vibrations restent. Une
   cloche barrée s'affiche sur le cadran numérique. Toucher le curseur de volume rallume le son.
+
+---
+
+## Modes d'énergie
+
+![Réglages › Modes d'énergie](docs/img/power-modes.png)
+
+| Mode | Ce qui change |
+|---|---|
+| **Normal** | rien : tous vos réglages s'appliquent |
+| **Éco** | luminosité plafonnée à 40 %, réveil par double tap coupé, Wi-Fi et GPS coupés en entrant (on peut les rallumer) |
+| **Nuit** | Éco, plus Bluetooth et lever du poignet coupés ; MeshCore aussi, sauf si *MeshCore la nuit* est coché |
+
+- **Nuit automatique** (activée par défaut, de 23 h à 7 h) : dans la plage horaire, montre
+  posée à plat et immobile, écran éteint depuis 10 min. La nuit finit à la fin de la plage, ou
+  quand on rallume l'écran avec la montre au poignet (plus à plat). Jamais tant que l'app
+  MeshCore de l'iPhone est connectée.
+- **Économie auto** : sous 20 %, sur batterie, jusqu'à la recharge.
+- Un mode ne modifie jamais vos réglages (sauf Wi-Fi et GPS, coupés comme sous 30 %) : tout
+  revient en le quittant. En Nuit, aucune vibration pour MeshCore.
+
+## Carte SD
+
+![Réglages › Carte SD, carte illisible](docs/img/sd-repair.png)
+
+- **Insertion et retrait à chaud** : la carte est montée dès son insertion. *Réglages › Carte
+  SD* affiche l'espace libre et **Éjecter la carte** : la montre finit ses écritures avant de
+  couper la carte.
+- **Partage avec le PC** : montre branchée en USB, la carte apparaît comme une clé USB (la
+  console USB est coupée pendant ce temps) ; l'éjecter sur le PC la rend à la montre.
+- **Carte illisible** : la montre vibre et propose **Réparer**. Elle cherche la partition FAT
+  dont la table a été perdue et réécrit seulement le secteur de démarrage, sans rien effacer.
+  Si aucune partition n'est retrouvée, elle propose de **formater** (tout est effacé, avec
+  confirmation).
 
 ---
 

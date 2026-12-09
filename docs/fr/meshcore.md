@@ -133,6 +133,8 @@ reçoit une mention. Toucher à côté, glisser vers le bas ou le bouton ferme l
 
 ### Alertes : messages privés et mentions
 
+![Carte d'alerte pour une mention, conversation, fiche du message avec Répondre](../img/meshcore-alert.png)
+
 Un **message privé**, ou une **mention** de votre nœud sur un canal ou un salon (`@[nom du
 nœud]`, comme l'insère l'app MeshCore), fait vibrer la montre avec un motif à part : **bref,
 bref, long** (les notifications de l'iPhone font deux coups égaux).

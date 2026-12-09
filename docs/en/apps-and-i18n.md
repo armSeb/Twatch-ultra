@@ -51,7 +51,12 @@ typedef struct app_s {
 
 ### Building blocks (`ui_kit.h`)
 
-Palette `C_BG`, `C_FG`, `C_DIM`, `C_OFF`, `C_CARD`, `C_ACC`, `C_OK`, `C_WARN`, `C_BAD`;
+Palette of the active theme (`g_ui_pal`, changes with the theme): `C_BG`, `C_FG`, `C_DIM`,
+`C_OFF`, `C_CARD`, `C_ACC`, `C_ACC_HI` (pressed accent), `C_SEL` (selected fill), `C_ON_ACC`
+(text on the accent), plus `C_OK`, `C_WARN`, `C_BAD`. Never hardcode an accent colour: the app
+must follow the Pub, Retro and Digital themes. `ui_bg(obj, y, h)` for an opaque panel (the
+theme's dithered gradient, never a plain `C_BG` fill), `ui_card()` for a card,
+`ui_acc_fill()` for a toggle button;
 icons `SYM_*`; `ui_label`, `ui_button`, `ui_container`, `ui_segmented`, `ui_header`,
 `ui_toast`, `ui_bubble` (lets gestures reach the screen through a child object).
 

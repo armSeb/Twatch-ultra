@@ -5,6 +5,7 @@
 #include "fonts/fonts.h"
 #include "ui_geom.h"
 #include "face_bake.h"
+#include "ui_kit.h"
 
 /* ---------- palette « montre ancienne » ---------- */
 #define C_DIAL_TOP   lv_color_hex(0xF2EADA)
@@ -151,6 +152,13 @@ lv_obj_t *face_classic_create(lv_obj_t *parent)
     /* Tout ce qui ne bouge pas à chaque seconde est construit hors écran et
      * affiché en image (face_bake.c) ; seule la trotteuse reste vivante. */
     lv_obj_t *base = face_bake_create(s_root);
+    /* L'image est opaque (RGB565) : elle porte le fond du thème à l'endroit
+     * où elle sera affichée, sinon le dégradé de l'écran laisserait un carré
+     * noir autour du cadran rond. (Pub couvre tout l'écran de son propre fond.) */
+    lv_area_t hc;
+    lv_obj_get_coords(s_root, &hc);
+    lv_obj_set_style_bg_opa(base, LV_OPA_COVER, 0);
+    ui_bg_at(base, hc.y1 - UI_PAD_Y, lv_obj_get_height(s_root), hc.x1, hc.y1);
 
     /* boîtier + cadran ivoire légèrement patiné */
     lv_obj_t *dial = disc(base, CX, CY, DIAL_D, C_DIAL_TOP, 3, C_BEZEL);

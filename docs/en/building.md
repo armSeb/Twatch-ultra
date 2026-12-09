@@ -100,6 +100,19 @@ Runs, under AddressSanitizer and UBSan:
 - `check_i18n.py`: every `_()`/`N_()` string has an English translation with the same printf
   specifiers in the same order.
 
+## Documentation screenshots
+
+```bash
+tools/capture/build.sh
+```
+
+Builds the real UI code on the PC (`ui.c`, watch faces, apps, LVGL 9.2.2 cloned into
+`/tmp/twatch-capture`) with fake data, renders each screen in memory and recomposes the
+images in `docs/img/` (full-size screens, rounded panel corners). Driver functions are
+replaced automatically with empty ones; the demo data (MeshCore messages, SD card, battery)
+lives in `tools/capture/stubs_extra.c`, the script in `tools/capture/script.c`. Requirements:
+gcc, zlib, Python 3 with Pillow.
+
 ## Debugging
 
 - **Crash**: the core dump is kept in flash. `esp-coredump info_corefile build/twatch_ultra.elf`.
