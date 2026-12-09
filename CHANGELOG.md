@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.10.4 — 2026-12-09
+
+- Pub watch face: plain bottle-green background again (0.10.3 put the theme gradient under it,
+  which showed as bands).
+
 ## 0.10.3 — 2026-12-09
 
 - Retro watch face: no more black square around the dial on the theme's gradient background (the
