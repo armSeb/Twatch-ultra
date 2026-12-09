@@ -328,7 +328,7 @@ static void status_refresh(void)
     char b[32];
     snprintf(b, sizeof b, "%s %d", s_paused ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE, vis);
     set_text(lv_obj_get_child(v_status, 0), b);
-    lv_obj_set_style_bg_color(v_status, s_scanning ? lv_color_hex(0x1E3A8A) : C_CARD, 0);
+    lv_obj_set_style_bg_color(v_status, s_scanning ? C_SEL : C_CARD, 0);
 }
 
 static void row_click_cb(lv_event_t *e);
@@ -756,7 +756,7 @@ static void build_detail(lv_obj_t *scr)
     v_det = lv_obj_create(scr);
     lv_obj_remove_style_all(v_det);
     lv_obj_set_size(v_det, UI_W, UI_H);
-    lv_obj_set_style_bg_color(v_det, C_BG, 0);
+    ui_bg(v_det, 0, UI_H);
     lv_obj_set_style_bg_opa(v_det, LV_OPA_COVER, 0);
     lv_obj_remove_flag(v_det, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_add_flag(v_det, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);

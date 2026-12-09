@@ -49,8 +49,11 @@ arrondis de la dalle)*
 - **Trois cadrans** : *Rétro* (cadran ivoire, aiguilles bleuies, batterie en réserve de
   marche, guichet de date, petite seconde), *Pub* (plein écran, qui épouse le bord arrondi de
   la dalle, vert bouteille et laiton, harpe, jauge FUEL, enseigne OPEN/CLOSED pour la liaison
-  avec le téléphone) et *Numérique*. Fond noir partout ailleurs : sur un AMOLED, un pixel noir
-  ne consomme rien.
+  avec le téléphone) et *Numérique*.
+- **Trois thèmes assortis** (*Réglages › Affichage*) : *Pub* (vert bouteille, laiton, crème),
+  *Rétro* (brun chaud, acier bleui, crème) et *Digital* (noir et bleu). Un thème met aussi
+  son cadran ; le choix *Cadran* juste dessous permet de mélanger. Fonds presque noirs
+  partout : sur un AMOLED, un pixel noir ne consomme rien.
 - **Apps** : *Chrono* (tours), *Minuteur* (sonne et vibre même écran éteint, puis se
   rouvre), *Lampe*, *Pas*, **Analyseur Wi-Fi**, **WebRX** (écoute de vos récepteurs
   OpenWebRX / OpenWebRX+ par Wi-Fi sur le haut-parleur — [guide](docs/fr/webrx.md)),
@@ -115,7 +118,6 @@ arrondis de la dalle)*
 | Cadran | glisser ↓ | Centre de contrôle (fermer : ↑ ou bouton) |
 | Partout ailleurs | tirer depuis le bord haut | Centre de contrôle par-dessus l'écran ou l'app, qui continue |
 | Cadran | glisser ← | Apps et réglages |
-| Cadran | appui long | Choisir le cadran |
 | Ailleurs | glisser → ou « ‹ » | Retour d'où l'on vient |
 | Écran éteint | double tape | Réveil |
 | Écran éteint | lever / tourner le poignet | Réveil, si *Lever le poignet* est activé |

@@ -111,7 +111,7 @@ bt:"Bluetooth",on:"actif",off:"coupé",node:"Nœud",radio:"Radio",contacts:"Cont
 none:"aucune",state:"État",free:"Libre",mem:"Mémoire libre",
 sd_mounted:"montée",sd_ejected:"éjectée",sd_failed:"illisible",sd_shared:"prêtée au PC (USB)",sd_absent:"absente",
 g_screen:"Écran",g_notif:"Notifications et son",g_wake:"Réveil et mouvement",g_radio:"Bluetooth et MeshCore",g_wifi:"Wi-Fi et serveur web",
-bright:"Luminosité",tmo:"Mise en veille (s)",face:"Cadran",lang:"Langue",vib:"Vibreur",nwake:"Allumer l'écran à chaque notification",
+bright:"Luminosité",tmo:"Mise en veille (s)",theme:"Thème",face:"Cadran",lang:"Langue",vib:"Vibreur",nwake:"Allumer l'écran à chaque notification",
 dnd:"Ne pas déranger",silent:"Silencieux",vol:"Volume",tap:"Double tape pour réveiller",wrist:"Lever le poignet",wsens:"Sensibilité du geste",
 glance:"Coup d'œil",gpct:"Luminosité du coup d'œil (%)",gdur:"Durée du coup d'œil (s)",steps:"Podomètre",mesh:"MeshCore",
 ant:"Antenne LoRa externe",mtcp:"Serveur TCP MeshCore (port 5000)",wpwr:"Puissance d'émission",wlow:"Couper sous 30 % de batterie",wnob:"Couper le Bluetooth tant que le Wi-Fi est allumé (plus de débit)",wnet:"Réseau",
@@ -136,7 +136,7 @@ bt:"Bluetooth",on:"on",off:"off",node:"Node",radio:"Radio",contacts:"Contacts",q
 none:"none",state:"State",free:"Free",mem:"Free memory",
 sd_mounted:"mounted",sd_ejected:"ejected",sd_failed:"unreadable",sd_shared:"shared with PC (USB)",sd_absent:"none",
 g_screen:"Screen",g_notif:"Notifications and sound",g_wake:"Wake and motion",g_radio:"Bluetooth and MeshCore",g_wifi:"Wi-Fi and web server",
-bright:"Brightness",tmo:"Screen timeout (s)",face:"Watch face",lang:"Language",vib:"Vibration",nwake:"Turn screen on for each notification",
+bright:"Brightness",tmo:"Screen timeout (s)",theme:"Theme",face:"Watch face",lang:"Language",vib:"Vibration",nwake:"Turn screen on for each notification",
 dnd:"Do not disturb",silent:"Silent",vol:"Volume",tap:"Double tap to wake",wrist:"Raise to wake",wsens:"Gesture sensitivity",
 glance:"Glance",gpct:"Glance brightness (%)",gdur:"Glance duration (s)",steps:"Step counter",mesh:"MeshCore",
 ant:"External LoRa antenna",mtcp:"MeshCore TCP server (port 5000)",wpwr:"Transmit power",wlow:"Turn off below 30 % battery",wnob:"Turn Bluetooth off while Wi-Fi is on (faster)",wnet:"Network",
@@ -227,9 +227,9 @@ function showStatus(s){$("ver").textContent=s.v;
 
 /* ---- réglages ---- */
 let cfg=null;
-const LV=()=>({face:[[0,L==="fr"?"Rétro":"Retro"],[2,"Pub"],[1,"Digital"]],lang:[[0,"Français"],[1,"English"]],tmo:[5,8,10,15,30],gpct:[10,25,50],gdur:[3,4,6],
+const LV=()=>({theme:[[0,"Pub"],[1,L==="fr"?"Rétro":"Retro"],[2,"Digital"]],face:[[0,L==="fr"?"Rétro":"Retro"],[2,"Pub"],[1,"Digital"]],lang:[[0,"Français"],[1,"English"]],tmo:[5,8,10,15,30],gpct:[10,25,50],gdur:[3,4,6],
  wsens:[[0,t("low")],[1,t("mid")],[2,t("high")]],wpwr:[[0,"8 dBm"],[1,"13 dBm"],[2,"17 dBm"],[3,"20 dBm"]]});
-const GROUPS=[["g_screen",["bright","tmo","face","lang"]],["g_notif",["vib","nwake","dnd","silent","vol"]],
+const GROUPS=[["g_screen",["bright","tmo","theme","face","lang"]],["g_notif",["vib","nwake","dnd","silent","vol"]],
  ["g_wake",["tap","wrist","wsens","glance","gpct","gdur","steps"]],["g_radio",["bt","mesh","ant","mtcp"]],["g_wifi",["wnet","wpwr","wlow","wnob","websd"]]];
 async function loadSettings(){msg("sm","");const r=await api("/api/settings");if(!r.ok){if(r.status!==401)msg("sm",errText(r.j.err||"offline"),"bad");return}cfg=r.j;buildSettings()}
 function buildSettings(){const f=$("sf");f.replaceChildren();const lv=LV();

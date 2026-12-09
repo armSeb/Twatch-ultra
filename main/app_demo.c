@@ -757,6 +757,7 @@ static void free_all(void)
 static void create(lv_obj_t *scr)
 {
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
+    lv_obj_set_style_bg_grad_dir(scr, LV_GRAD_DIR_NONE, 0);
     S = (gsurf_t){ alloc_int(W * H * 2), W, H };
     cv = alloc_ps(CW * CW * 2);
     t_ang = alloc_ps(W * H); t_dep = alloc_ps(W * H); t_shd = alloc_ps(W * H);

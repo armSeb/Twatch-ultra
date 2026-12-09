@@ -2,10 +2,13 @@
 #include "esp_attr.h"
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include "lvgl.h"
 #include "face_bake.h"
 #include "src/display/lv_display_private.h"   /* act_scr / prev_scr / scr_to_load */
 #include "src/widgets/slider/lv_slider_private.h" /* dragging (garde des curseurs) */
+#include "src/misc/lv_area_private.h"         /* lv_area_intersect (fond tramé) */
+#include "src/draw/lv_draw_private.h"          /* état des tâches de dessin */
 #include "fonts/fonts.h"
 #include "face_classic.h"
 #include "face_pub.h"
@@ -64,6 +67,58 @@ static lv_obj_t *q_bri;
 /* cadran */
 static lv_obj_t *w_digital, *w_classic, *w_pub, *w_scr, *w_dnd;
 enum { FACE_CLASSIC = 0, FACE_DIGITAL = 1, FACE_PUB = 2 };
+
+/* Thèmes : palettes tirées des cadrans, fonds presque noirs (AMOLED).
+ * L'accent sert de texte sur fond sombre et de fond sous on_acc. */
+#define PAL_DIGITAL { .bg = LV_COLOR_MAKE(0x00, 0x00, 0x00), .fg = LV_COLOR_MAKE(0xF2, 0xF2, 0xF2), \
+                      .dim = LV_COLOR_MAKE(0x8A, 0x8F, 0x98), .off = LV_COLOR_MAKE(0x3A, 0x3D, 0x44), \
+                      .card = LV_COLOR_MAKE(0x1A, 0x1D, 0x23), .acc = LV_COLOR_MAKE(0x3B, 0x82, 0xF6), \
+                      .on_acc = LV_COLOR_MAKE(0xF2, 0xF2, 0xF2), .acc_hi = LV_COLOR_MAKE(0x60, 0xA5, 0xFA), \
+                      .sel = LV_COLOR_MAKE(0x1E, 0x3A, 0x8A), .top = LV_COLOR_MAKE(0x08, 0x12, 0x30), \
+                      .card2 = LV_COLOR_MAKE(0x0E, 0x10, 0x16), .acc2 = LV_COLOR_MAKE(0x22, 0xD3, 0xEE), \
+                      .title = &font_title_tech, .rim = 0, .glow = 1 }
+static const ui_pal_t THEMES[THEME_N] = {
+    [THEME_PUB] = { .bg = LV_COLOR_MAKE(0x03, 0x10, 0x0A), .fg = LV_COLOR_MAKE(0xEF, 0xE2, 0xC2),     /* crème */
+                    .dim = LV_COLOR_MAKE(0x9A, 0xAE, 0x96), .off = LV_COLOR_MAKE(0x2A, 0x55, 0x3D),
+                    .card = LV_COLOR_MAKE(0x12, 0x3E, 0x28),                                         /* vert bouteille */
+                    .acc = LV_COLOR_MAKE(0xC9, 0xA2, 0x4A),                                          /* laiton */
+                    .on_acc = LV_COLOR_MAKE(0x08, 0x17, 0x0F), .acc_hi = LV_COLOR_MAKE(0xE6, 0xC4, 0x6E),
+                    .sel = LV_COLOR_MAKE(0x5A, 0x46, 0x14), .top = LV_COLOR_MAKE(0x0E, 0x34, 0x22),
+                    .card2 = LV_COLOR_MAKE(0x0A, 0x28, 0x19), .acc2 = LV_COLOR_MAKE(0x8C, 0x6A, 0x2A),
+                    .title = &font_title_serif, .rim = 1 },
+    [THEME_RETRO] = { .bg = LV_COLOR_MAKE(0x0A, 0x08, 0x06), .fg = LV_COLOR_MAKE(0xF4, 0xEC, 0xD6),   /* lume */
+                      .dim = LV_COLOR_MAKE(0xA5, 0x96, 0x7A), .off = LV_COLOR_MAKE(0x4E, 0x42, 0x32),
+                      .card = LV_COLOR_MAKE(0x2E, 0x26, 0x1C),                                       /* brun chaud */
+                      .acc = LV_COLOR_MAKE(0x6F, 0x92, 0xD8),                                        /* acier bleui */
+                      .on_acc = LV_COLOR_MAKE(0x0A, 0x08, 0x06), .acc_hi = LV_COLOR_MAKE(0x9D, 0xB6, 0xEA),
+                      .sel = LV_COLOR_MAKE(0x28, 0x3C, 0x66), .top = LV_COLOR_MAKE(0x2E, 0x24, 0x18),
+                      .card2 = LV_COLOR_MAKE(0x20, 0x1A, 0x12), .acc2 = LV_COLOR_MAKE(0xA5, 0x8F, 0x62),
+                      .title = &font_title_serif, .rim = 1 },
+    [THEME_DIGITAL] = PAL_DIGITAL,
+};
+ui_pal_t g_ui_pal = PAL_DIGITAL;
+static lv_style_t s_card_st;
+static const char *const THEME_NAMES[THEME_N] = { N_("Pub"), N_("Rétro"), N_("Digital") };
+static const uint8_t THEME_FACE[THEME_N] = { FACE_PUB, FACE_CLASSIC, FACE_DIGITAL };
+
+/* palette active + thème LVGL (interrupteurs, curseurs) à la même couleur */
+static void theme_activate(void)
+{
+    uint8_t t = settings_get()->theme;
+    g_ui_pal = THEMES[t < THEME_N ? t : THEME_DIGITAL];
+    lv_display_t *disp = lv_display_get_default();
+    lv_theme_t *th = lv_theme_default_init(disp, C_ACC, lv_color_hex(0x6B7280), true, &font_text);
+    lv_display_set_theme(disp, th);
+    /* style partagé des cartes : un seul objet style, mis à jour au changement */
+    static bool inited;
+    if (!inited) { lv_style_init(&s_card_st); inited = true; }
+    lv_style_set_bg_grad_color(&s_card_st, g_ui_pal.card2);
+    lv_style_set_bg_grad_dir(&s_card_st, LV_GRAD_DIR_VER);
+    lv_style_set_border_width(&s_card_st, g_ui_pal.rim ? 2 : 0);
+    lv_style_set_border_color(&s_card_st, g_ui_pal.acc2);
+    lv_style_set_border_opa(&s_card_st, LV_OPA_70);
+    lv_obj_report_style_change(&s_card_st);
+}
 static lv_obj_t *w_time, *w_date, *w_ble, *w_batt, *w_notif, *w_steps;
 /* liste */
 static lv_obj_t *l_list;
@@ -310,8 +365,8 @@ void ui_slider_guard(lv_obj_t *sl)
 static lv_obj_t *mk_screen(void)
 {
     lv_obj_t *s = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(s, C_BG, 0);
     lv_obj_set_style_bg_opa(s, LV_OPA_COVER, 0);
+    ui_bg(s, -UI_PAD_Y, BOARD_LCD_H);
     lv_obj_set_style_text_color(s, C_FG, 0);
     lv_obj_set_style_text_font(s, &font_text, 0);
     lv_obj_set_style_pad_hor(s, UI_PAD_X, 0);     /* hors des coins arrondis */
@@ -350,7 +405,8 @@ static lv_obj_t *mk_button(lv_obj_t *p, const char *txt, lv_color_t bg, lv_event
     lv_obj_set_style_shadow_width(b, 0, 0);
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
     bubble(b);
-    lv_obj_t *l = mk_label(b, &font_text, C_FG, txt);
+    if (lv_color_eq(bg, C_CARD)) ui_card(b);
+    lv_obj_t *l = mk_label(b, &font_text, lv_color_eq(bg, C_ACC) ? C_ON_ACC : C_FG, txt);
     lv_obj_center(l);
     return b;
 }
@@ -370,6 +426,150 @@ lv_obj_t *ui_screen(void) { return mk_screen(); }
 lv_obj_t *ui_label(lv_obj_t *p, const lv_font_t *f, lv_color_t c, const char *t) { return mk_label(p, f, c, t); }
 lv_obj_t *ui_button(lv_obj_t *p, const char *t, lv_color_t bg, lv_event_cb_t cb, void *ud) { return mk_button(p, t, bg, cb, ud); }
 lv_obj_t *ui_container(lv_obj_t *p) { return mk_container(p); }
+
+/* Le dégradé du fond couvre le haut de l'écran (BG_GRAD_H px depuis le bord
+ * de la dalle), puis C_BG : noir sur le bas (AMOLED). Un panneau posé plus bas
+ * reprend le dégradé à sa hauteur, sans raccord visible. */
+#define BG_GRAD_H (BOARD_LCD_H * 3 / 5)
+
+/* Le RGB565 n'a que 32 à 64 niveaux par couleur : un dégradé sombre sur 300
+ * lignes fait des paliers visibles. On le dessine donc nous-mêmes, tramé
+ * (matrice de Bayer 4 x 4), directement dans la bande de rendu, comme les
+ * cadrans (face_bake.c) : aussi rapide qu'un aplat. LVGL dessine son
+ * dégradé ordinaire quand ce n'est pas possible (fondu, calque). */
+static const uint8_t BAYER4[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+
+/* canal 8 bits (x256) → niveau sur `max` (31 ou 63), arrondi selon le seuil */
+static inline uint16_t dith_ch(uint32_t v256, uint32_t max, uint8_t th)
+{
+    uint32_t s = v256 * max / (255 * 16);          /* niveau x16 */
+    return (uint16_t)((s >> 4) + ((s & 15) > th ? 1 : 0));
+}
+
+static void bg_draw_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_current_target(e);
+    int y0 = (int)(intptr_t)lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_draw_buf_t *db = layer->draw_buf;
+    if (!db || layer->color_format != LV_COLOR_FORMAT_RGB565 || db->header.cf != LV_COLOR_FORMAT_RGB565) return;
+    if (lv_obj_get_style_bg_opa(o, 0) < LV_OPA_MAX || lv_obj_get_style_radius(o, 0) > 0 ||
+        lv_obj_get_style_opa_recursive(o, LV_PART_MAIN) < LV_OPA_MAX) return;
+    for (lv_draw_task_t *t = layer->draw_task_head; t; t = t->next)
+        if (t->state != LV_DRAW_TASK_STATE_READY) return;
+    lv_area_t co, a;
+    lv_obj_get_coords(o, &co);
+    if (lv_area_intersect(&a, &layer->_clip_area, &co) && lv_area_intersect(&a, &a, &layer->buf_area)) {
+        lv_color_t t = g_ui_pal.top, b = C_BG;
+        uint32_t dstride = db->header.stride;
+        for (int32_t y = a.y1; y <= a.y2; y++) {
+            int gy = y - co.y1 + y0;
+            uint16_t pat[4];
+            if (gy >= BG_GRAD_H) {
+                pat[0] = pat[1] = pat[2] = pat[3] = lv_color_to_u16(b);
+            } else {
+                uint32_t k = (uint32_t)gy * 256 / BG_GRAD_H;      /* 0 = haut, 256 = bas */
+                uint32_t r = t.red * (256 - k) + b.red * k, g = t.green * (256 - k) + b.green * k,
+                         bl = t.blue * (256 - k) + b.blue * k;
+                const uint8_t *th = BAYER4[(y - co.y1) & 3];
+                for (int i = 0; i < 4; i++)
+                    pat[i] = (uint16_t)(dith_ch(r, 31, th[i]) << 11 | dith_ch(g, 63, th[i]) << 5 | dith_ch(bl, 31, th[i]));
+            }
+            uint16_t *d = (uint16_t *)(db->data + (size_t)(y - layer->buf_area.y1) * dstride) - layer->buf_area.x1;
+            int ph = (int)((a.x1 - co.x1) & 3);
+            for (int32_t x = a.x1; x <= a.x2; x++) { d[x] = pat[ph]; ph = (ph + 1) & 3; }
+        }
+    }
+    lv_event_stop_processing(e);                      /* fond déjà dessiné */
+}
+void ui_bg(lv_obj_t *o, int y, int h)
+{
+    int y0 = y + UI_PAD_Y;                       /* depuis le bord de la dalle */
+    if (y0 < 0) y0 = 0;
+    if (h < 1) h = 1;
+    lv_obj_remove_event_cb(o, bg_draw_cb);
+    if (y0 >= BG_GRAD_H || lv_color_eq(g_ui_pal.top, C_BG)) {
+        lv_obj_set_style_bg_color(o, C_BG, 0);
+        lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_NONE, 0);
+        return;
+    }
+    /* dessin tramé (sans paliers) ; le dégradé LVGL ci-dessous reste en secours */
+    lv_obj_add_event_cb(o, bg_draw_cb, LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS, (void *)(intptr_t)y0);
+    lv_obj_set_style_bg_color(o, lv_color_mix(C_BG, g_ui_pal.top, (uint8_t)(y0 * 255 / BG_GRAD_H)), 0);
+    lv_obj_set_style_bg_grad_color(o, C_BG, 0);
+    lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
+    int stop = (BG_GRAD_H - y0) * 255 / h;
+    lv_obj_set_style_bg_main_stop(o, 0, 0);
+    lv_obj_set_style_bg_grad_stop(o, stop > 255 ? 255 : stop, 0);
+}
+
+/* Cartes : LVGL dessine le fond arrondi (bords lissés) et le liseré, puis on
+ * repeint l'intérieur avec le même dégradé tramé, entre les couleurs du
+ * style courant (appuyé, accent…). Les coins et le liseré restent ceux de
+ * LVGL : à un niveau près, la même couleur que notre trame. */
+static void card_draw_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_current_target(e);
+    if (lv_obj_get_style_bg_grad_dir(o, 0) != LV_GRAD_DIR_VER || lv_obj_get_style_bg_opa(o, 0) < LV_OPA_MAX ||
+        lv_obj_get_style_opa_recursive(o, LV_PART_MAIN) < LV_OPA_MAX) return;
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_draw_buf_t *db = layer->draw_buf;
+    if (!db || layer->color_format != LV_COLOR_FORMAT_RGB565 || db->header.cf != LV_COLOR_FORMAT_RGB565) return;
+    for (lv_draw_task_t *t = layer->draw_task_head; t; t = t->next)
+        if (t->state != LV_DRAW_TASK_STATE_READY) return;
+    lv_area_t co, a;
+    lv_obj_get_coords(o, &co);
+    if (!lv_area_intersect(&a, &layer->_clip_area, &co) || !lv_area_intersect(&a, &a, &layer->buf_area)) return;
+    int32_t w = lv_area_get_width(&co), h = lv_area_get_height(&co);
+    int32_t bw = lv_obj_get_style_border_width(o, 0) + 1;          /* liseré + 1 px lissé */
+    int32_t r = lv_obj_get_style_radius(o, 0);
+    r = LV_MIN(r, LV_MIN(w, h) / 2);
+    lv_color_t t = lv_obj_get_style_bg_color(o, 0), b = lv_obj_get_style_bg_grad_color(o, 0);
+    uint32_t dstride = db->header.stride;
+    for (int32_t y = LV_MAX(a.y1, co.y1 + bw); y <= LV_MIN(a.y2, co.y2 - bw); y++) {
+        int32_t ry = y - co.y1, inset = bw;
+        int32_t dy = ry < r ? r - ry : (ry >= h - r ? ry - (h - 1 - r) : 0);
+        if (dy > 0) {
+            float fdy = (float)dy - 0.5f;
+            inset = r - (int32_t)sqrtf((float)(r * r) - fdy * fdy) + bw + 1;
+        }
+        int32_t x1 = LV_MAX(a.x1, co.x1 + inset), x2 = LV_MIN(a.x2, co.x2 - inset);
+        if (x1 > x2) continue;
+        uint32_t k = (uint32_t)ry * 256 / (uint32_t)(h > 1 ? h - 1 : 1);
+        uint32_t rr = t.red * (256 - k) + b.red * k, g = t.green * (256 - k) + b.green * k,
+                 bl = t.blue * (256 - k) + b.blue * k;
+        const uint8_t *th = BAYER4[ry & 3];
+        uint16_t pat[4];
+        for (int i = 0; i < 4; i++)
+            pat[i] = (uint16_t)(dith_ch(rr, 31, th[i]) << 11 | dith_ch(g, 63, th[i]) << 5 | dith_ch(bl, 31, th[i]));
+        uint16_t *d = (uint16_t *)(db->data + (size_t)(y - layer->buf_area.y1) * dstride) - layer->buf_area.x1;
+        int ph = (int)((x1 - co.x1) & 3);
+        for (int32_t x = x1; x <= x2; x++) { d[x] = pat[ph]; ph = (ph + 1) & 3; }
+    }
+}
+
+void ui_card(lv_obj_t *o)
+{
+    lv_obj_add_style(o, &s_card_st, 0);
+    /* le sélecteur segmenté dessine ses boutons dans le même événement : pas de trame */
+    if (!lv_obj_check_type(o, &lv_buttonmatrix_class)) lv_obj_add_event_cb(o, card_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
+}
+
+void ui_acc_fill(lv_obj_t *o, bool on, lv_color_t off_bg)
+{
+    lv_obj_set_style_bg_color(o, on ? C_ACC : off_bg, 0);
+    lv_obj_set_style_bg_grad_color(o, on ? g_ui_pal.acc2 : g_ui_pal.card2, 0);
+    if (g_ui_pal.glow) {
+        lv_obj_set_style_shadow_width(o, on ? S(12) : 0, 0);
+        lv_obj_set_style_shadow_color(o, C_ACC, 0);
+        lv_obj_set_style_shadow_opa(o, LV_OPA_60, 0);
+    }
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(o, i);
+        if (lv_obj_check_type(c, &lv_label_class)) lv_obj_set_style_text_color(c, on ? C_ON_ACC : C_FG, 0);
+    }
+}
 void      ui_bubble(lv_obj_t *o) { bubble(o); }
 
 static const char *cat_icon(uint8_t cat)
@@ -447,7 +647,6 @@ static bool is_menu_group(scr_id_t id) { return group_of(id) == G_MENU; }
 
 static void release_group(int g);
 static void build_launcher(void);
-static void watch_long_cb(lv_event_t *ev);
 static void build_quick(void);
 static void app_build(const app_t *a);
 
@@ -705,7 +904,6 @@ static void build_watch(void)
 
     /* cadrans analogiques : créés par apply_face() selon le réglage */
     w_scr = s;
-    lv_obj_add_event_cb(s, watch_long_cb, LV_EVENT_LONG_PRESSED, NULL);
     apply_face();
     w_clock_t = lv_timer_create(clock_timer_cb, 1000, NULL);
 }
@@ -1473,6 +1671,68 @@ static void menu_face_cb(lv_event_t *ev)
     watch_refresh_status();
 }
 
+/* Thème : palette + cadran assorti (le choix « Cadran » permet ensuite de
+ * mélanger), puis tout est reconstruit aux nouvelles couleurs. */
+static void rebuild_async(void *arg);
+static void menu_theme_cb(lv_event_t *ev)
+{
+    uint8_t t = (uint8_t)(uintptr_t)lv_event_get_user_data(ev);
+    settings_t *st = settings_get();
+    if (t >= THEME_N || (t == st->theme && st->watchface == THEME_FACE[t])) return;
+    st->theme = t;
+    st->watchface = THEME_FACE[t];
+    settings_save();
+    theme_activate();
+    lv_async_call(rebuild_async, NULL);     /* pas pendant l'événement du bouton touché */
+}
+
+/* vignette d'un thème : son cadran en miniature et ses couleurs */
+static void mk_theme_tile(lv_obj_t *row, uint8_t t)
+{
+    const ui_pal_t *p = &THEMES[t];
+    lv_obj_t *b = lv_button_create(row);
+    lv_obj_set_size(b, lv_pct(31), S(92));
+    lv_obj_set_style_bg_color(b, p->card, 0);
+    lv_obj_set_style_radius(b, S(12), 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_set_style_border_width(b, S(3), 0);
+    lv_obj_set_style_border_color(b, t == settings_get()->theme ? C_ACC : p->card, 0);
+    if (t == settings_get()->theme && g_ui_pal.glow) {
+        lv_obj_set_style_shadow_width(b, S(12), 0);
+        lv_obj_set_style_shadow_color(b, C_ACC, 0);
+        lv_obj_set_style_shadow_opa(b, LV_OPA_60, 0);
+    }
+    lv_obj_set_style_bg_color(b, p->off, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(b, menu_theme_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)t);
+    bubble(b);
+    lv_obj_t *dial = mk_container(b);
+    lv_obj_set_size(dial, S(44), S(44));
+    lv_obj_align(dial, LV_ALIGN_TOP_MID, 0, S(9));
+    lv_obj_set_style_radius(dial, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(dial, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(dial, p->bg, 0);
+    lv_obj_set_style_border_width(dial, S(3), 0);
+    lv_obj_set_style_border_color(dial, p->acc, 0);
+    lv_obj_remove_flag(dial, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    /* aiguilles simplifiées : heure vers le haut, minutes vers 3 h */
+    lv_obj_t *h = mk_container(dial);
+    lv_obj_set_size(h, S(3), S(14));
+    lv_obj_align(h, LV_ALIGN_CENTER, 0, -S(6));
+    lv_obj_t *m = mk_container(dial);
+    lv_obj_set_size(m, S(16), S(3));
+    lv_obj_align(m, LV_ALIGN_CENTER, S(7), 0);
+    lv_obj_t *hands[2] = { h, m };
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_opa(hands[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(hands[i], i ? p->acc : p->fg, 0);
+        lv_obj_set_style_radius(hands[i], S(2), 0);
+        lv_obj_remove_flag(hands[i], LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    }
+    lv_obj_t *l = mk_label(b, &font_text, p->fg, _(THEME_NAMES[t]));
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -S(6));
+}
+
 /* Changement de langue : tous les écrans sont reconstruits dans la nouvelle
  * langue (pas de redémarrage), puis on revient sur la page Affichage.
  * Différé : on ne détruit pas le bouton dont on traite l'événement. */
@@ -1485,7 +1745,9 @@ static void build_pair(void);
 static void build_about(void);
 static void release_group(int g);
 
-static void relang_async(void *arg)
+/* Langue ou thème changé : tous les écrans sont reconstruits (pas de
+ * redémarrage), puis on revient sur l'écran courant. */
+static void rebuild_async(void *arg)
 {
     crashlog_mark('L', s_cur, 0);
     scr_id_t back = s_cur;
@@ -1523,7 +1785,7 @@ static void menu_lang_cb(lv_event_t *ev)
     settings_get()->lang = (uint8_t)i;
     settings_save();
     i18n_set((int)i);
-    lv_async_call(relang_async, NULL);
+    lv_async_call(rebuild_async, NULL);
 }
 
 /* ouvre un écran en mémorisant d'où l'on vient (pour « ‹ » et →) */
@@ -1698,8 +1960,28 @@ int ui_header(lv_obj_t *s, const char *title)
     bubble(hdr);
     lv_obj_t *ar = mk_label(hdr, &font_title, C_ACC, LV_SYMBOL_LEFT);
     lv_obj_align(ar, LV_ALIGN_LEFT_MID, S(12), 0);
-    lv_obj_t *t = mk_label(hdr, &font_title, C_FG, title);
-    lv_obj_align(t, LV_ALIGN_LEFT_MID, S(36), 0);
+    lv_obj_t *t = mk_label(hdr, g_ui_pal.title, g_ui_pal.rim ? C_ACC : C_FG, title);
+    lv_obj_align(t, LV_ALIGN_LEFT_MID, S(36), -S(2));
+    /* ornement sous le titre : filet (et point central sur Pub / Rétro) */
+    lv_obj_update_layout(t);
+    int32_t tw = lv_obj_get_width(t);
+    if (tw > S(16)) {
+        lv_obj_t *ln = mk_container(hdr);
+        lv_obj_set_size(ln, tw, 2);
+        lv_obj_set_style_bg_opa(ln, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(ln, g_ui_pal.acc2, 0);
+        lv_obj_remove_flag(ln, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_align_to(ln, t, LV_ALIGN_OUT_BOTTOM_MID, 0, 1);
+        if (g_ui_pal.rim) {
+            lv_obj_t *dot = mk_container(hdr);
+            lv_obj_set_size(dot, 8, 8);
+            lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+            lv_obj_set_style_bg_color(dot, C_ACC, 0);
+            lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_align_to(dot, ln, LV_ALIGN_CENTER, 0, 0);
+        }
+    }
     return S(40);
 }
 
@@ -1733,15 +2015,26 @@ static lv_obj_t *mk_entry(lv_obj_t *col, const char *icon, const char *title, sc
     lv_obj_set_style_pad_all(b, 0, 0);
     lv_obj_add_event_cb(b, menu_nav_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)target);
     bubble(b);
-    lv_obj_t *ic = mk_label(b, &font_title, C_ACC, icon);
-    lv_obj_align(ic, LV_ALIGN_LEFT_MID, S(12), 0);
+    ui_card(b);
+    /* pastille d'icône en dégradé (accent → accent 2) */
+    lv_obj_t *pc = mk_container(b);
+    lv_obj_set_size(pc, S(32), S(32));
+    lv_obj_align(pc, LV_ALIGN_LEFT_MID, S(6), 0);
+    lv_obj_set_style_radius(pc, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(pc, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(pc, C_ACC, 0);
+    lv_obj_set_style_bg_grad_color(pc, g_ui_pal.acc2, 0);
+    lv_obj_set_style_bg_grad_dir(pc, LV_GRAD_DIR_VER, 0);
+    lv_obj_remove_flag(pc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *ic = mk_label(pc, &font_text, C_ON_ACC, icon);
+    lv_obj_center(ic);
     lv_obj_t *t = mk_label(b, &font_text, C_FG, title);
     lv_obj_align(t, LV_ALIGN_TOP_LEFT, S(44), S(7));
     lv_obj_t *sm = mk_label(b, &font_small, C_DIM, "");
     lv_label_set_long_mode(sm, LV_LABEL_LONG_DOT);
     lv_obj_set_width(sm, S(140));
     lv_obj_align(sm, LV_ALIGN_TOP_LEFT, S(44), S(28));
-    lv_obj_t *ch = mk_label(b, &font_text, C_OFF, LV_SYMBOL_RIGHT);
+    lv_obj_t *ch = mk_label(b, &font_text, C_ACC, LV_SYMBOL_RIGHT);
     lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -S(10), 0);
     if (sum_out) *sum_out = sm;
     return b;
@@ -1786,11 +2079,13 @@ static lv_obj_t *mk_segmented(lv_obj_t *col, const char *const *map, lv_event_cb
     lv_obj_set_style_pad_all(m, S(3), 0);
     lv_obj_set_style_pad_gap(m, S(3), 0);
     lv_obj_set_style_bg_color(m, C_CARD, 0);
-    lv_obj_set_style_border_width(m, 0, 0);
+    ui_card(m);
+    lv_obj_set_style_bg_grad_dir(m, LV_GRAD_DIR_NONE, 0);   /* pas de trame ici : aplat (sans paliers) */
     lv_obj_set_style_radius(m, S(10), 0);
     lv_obj_set_style_bg_color(m, C_CARD, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(m, C_ACC, LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_text_color(m, C_FG, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(m, C_ON_ACC, LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_text_font(m, &font_text, LV_PART_ITEMS);
     lv_obj_set_style_radius(m, S(8), LV_PART_ITEMS);
     lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
@@ -1810,7 +2105,7 @@ lv_obj_t *ui_wifi_gate(lv_obj_t *scr, int top, lv_color_t accent, lv_event_cb_t 
     lv_obj_remove_style_all(g);
     lv_obj_set_size(g, UI_W, UI_H - top);
     lv_obj_set_pos(g, 0, top);
-    lv_obj_set_style_bg_color(g, C_BG, 0);
+    ui_bg(g, top, UI_H - top);
     lv_obj_set_style_bg_opa(g, LV_OPA_COVER, 0);
     lv_obj_remove_flag(g, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(g, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
@@ -1931,7 +2226,10 @@ static void menu_refresh_summaries(void)
     char b[64];
     const char *face = FACE_NAMES[0];
     for (int i = 0; i < 3; i++) if (FACE_ORDER[i] == st->watchface) face = FACE_NAMES[i];
-    snprintf(b, sizeof(b), _("Cadran %s · veille %u s"), _(face), st->screen_timeout_s);
+    uint8_t th = st->theme < THEME_N ? st->theme : THEME_DIGITAL;
+    if (THEME_FACE[th] == st->watchface)
+        snprintf(b, sizeof(b), _("Thème %s · veille %u s"), _(THEME_NAMES[th]), st->screen_timeout_s);
+    else snprintf(b, sizeof(b), _("Thème %s · cadran %s"), _(THEME_NAMES[th]), _(face));
     lv_label_set_text(m_sum[0], b);
 
     snprintf(b, sizeof(b), "%s%s%s", st->vibrate ? _("Vibreur") : _("Sans vibreur"),
@@ -2168,6 +2466,13 @@ static void build_menu(void)
 
     /* ---- affichage ---- */
     col = mk_page(SCR_SET_DISP, _("Affichage"));
+    mk_section(col, _("THÈME"));
+    lv_obj_t *trow = mk_container(col);
+    lv_obj_set_size(trow, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(trow, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(trow, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_remove_flag(trow, LV_OBJ_FLAG_SCROLLABLE);
+    for (uint8_t t = 0; t < THEME_N; t++) mk_theme_tile(trow, t);
     mk_section(col, _("CADRAN"));
     static const char *face_map[4];
     for (int i = 0; i < 3; i++) face_map[i] = _(FACE_NAMES[i]);
@@ -2380,7 +2685,7 @@ static void build_menu(void)
     m_confirm = lv_obj_create(s_scr[SCR_SET_BT]);
     lv_obj_remove_style_all(m_confirm);
     lv_obj_set_size(m_confirm, UI_W, UI_H);
-    lv_obj_set_style_bg_color(m_confirm, C_BG, 0);
+    ui_bg(m_confirm, 0, UI_H);
     lv_obj_set_style_bg_opa(m_confirm, LV_OPA_80, 0);
     lv_obj_add_flag(m_confirm, LV_OBJ_FLAG_CLICKABLE);          /* bloque les touches dessous */
     lv_obj_t *card = lv_obj_create(m_confirm);
@@ -2439,7 +2744,7 @@ static void ota_ui_running(void)
     lv_obj_set_style_text_color(o_status, C_DIM, 0);
     lv_label_set_text(o_status, _("Puis ouvrir\nhttp://192.168.4.1"));
     lv_label_set_text(lv_obj_get_child(o_btn, 0), _("Annuler"));
-    lv_obj_set_style_bg_color(o_btn, C_OFF, 0);
+    ui_acc_fill(o_btn, false, C_OFF);
     if (o_prev) lv_obj_add_flag(o_prev, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -2466,7 +2771,7 @@ static void ota_ui_idle(void)
     lv_label_set_text(o_status, "");
     lv_obj_add_flag(o_bar, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(lv_obj_get_child(o_btn, 0), with_sym(LV_SYMBOL_REFRESH, _("Démarrer")));
-    lv_obj_set_style_bg_color(o_btn, C_ACC, 0);
+    ui_acc_fill(o_btn, true, C_OFF);
     const char *pv = o_app != O_APP_NONE ? NULL : ota_other_version();
     if (o_prev && pv) {
         char t[64];
@@ -2508,7 +2813,7 @@ static lv_obj_t *mk_modal(lv_obj_t *parent, const char *q, const char *sub, cons
     lv_obj_set_size(m, UI_W, UI_H);
     lv_obj_add_flag(m, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_pos(m, 0, 0);
-    lv_obj_set_style_bg_color(m, C_BG, 0);
+    ui_bg(m, 0, UI_H);
     lv_obj_set_style_bg_opa(m, LV_OPA_80, 0);
     lv_obj_add_flag(m, LV_OBJ_FLAG_CLICKABLE);              /* bloque les touches dessous */
     lv_obj_t *card = lv_obj_create(m);
@@ -3274,7 +3579,7 @@ static void build_media(void)
     lv_obj_set_style_bg_color(mu_vol, C_CARD, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(mu_vol, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(mu_vol, C_ACC, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(mu_vol, lv_color_hex(0x60A5FA), LV_PART_INDICATOR | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(mu_vol, C_ACC_HI, LV_PART_INDICATOR | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(mu_vol, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_style_pad_all(mu_vol, 0, LV_PART_KNOB);
     lv_obj_set_style_shadow_width(mu_vol, 0, LV_PART_KNOB);
@@ -3416,8 +3721,15 @@ static void launch_cell_fill(lv_obj_t *cell, int i, int cell_w, int disc_sz)
     lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 6);
     lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(disc, 0, 0);
-    lv_obj_set_style_bg_color(disc, lv_color_hex(s_launch[i].color), 0);
+    lv_color_t dc = lv_color_hex(s_launch[i].color);
+    lv_obj_set_style_bg_color(disc, lv_color_lighten(dc, LV_OPA_20), 0);
+    lv_obj_set_style_bg_grad_color(disc, lv_color_darken(dc, LV_OPA_40), 0);
+    lv_obj_set_style_bg_grad_dir(disc, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_opa(disc, LV_OPA_COVER, 0);
+    if (g_ui_pal.rim) {
+        lv_obj_set_style_border_width(disc, 3, 0);
+        lv_obj_set_style_border_color(disc, g_ui_pal.acc2, 0);
+    }
     lv_obj_remove_flag(disc, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     bubble(disc);
     lv_obj_t *ic = mk_label(disc, &font_title, lv_color_hex(0x000000), s_launch[i].icon);
@@ -3462,6 +3774,7 @@ static void build_launcher(void)
            CELL_W = (BOARD_LCD_W - 2 * PAD_X) / COLS,
            CELL_H = 136, DISC = S(58) };
     lv_obj_t *s = s_scr[SCR_LAUNCHER] = mk_screen();
+    ui_bg(s, BOARD_LCD_H, 1);                  /* fond uni : les cases en image sont opaques */
     lv_obj_set_style_pad_all(s, 0, 0);
 
     lv_obj_t *grid = mk_container(s);
@@ -3490,6 +3803,8 @@ static void build_launcher(void)
         lv_obj_t *cell = mk_container(proto);
         lv_obj_set_size(cell, CELL_W, CELL_H);
         launch_cell_fill(cell, i, CELL_W, DISC);
+        lv_obj_set_style_bg_color(cell, C_BG, 0);       /* image RGB565 sans alpha : fond du thème */
+        lv_obj_set_style_bg_opa(cell, LV_OPA_COVER, 0);
         lv_obj_update_layout(cell);
         lv_draw_buf_t *buf = lv_snapshot_take(cell, LV_COLOR_FORMAT_RGB565);
         if (buf) {
@@ -3576,7 +3891,7 @@ static void q_esheet_refresh(void);
 static void q_set_tile(int i, bool on)
 {
     if (!q_tile[i]) return;
-    lv_obj_set_style_bg_color(q_tile[i], on ? C_ACC : C_CARD, 0);
+    ui_acc_fill(q_tile[i], on, C_CARD);
 }
 
 /* pastille rouge : non lus MeshCore (contacts + canaux) */
@@ -3746,7 +4061,7 @@ static void q_sheet_refresh(void)
     bool on = wifi_user_on(), ap = wifi_ap_mode();
     int cur = !on ? 0 : ap ? 2 : 1;
     for (int i = 0; i < 3; i++)
-        lv_obj_set_style_bg_color(q_sh_opt[i], i == cur ? C_ACC : C_CARD, 0);
+        ui_acc_fill(q_sh_opt[i], i == cur, C_CARD);
     char b[160];
     if (!on && !(ws.holders & WIFI_HOLD_CONNECT)) b[0] = 0;
     else if (ws.ap) snprintf(b, sizeof b, _("Réseau %s\nMot de passe %s\nhttp://%s/\n%u appareil(s) connecté(s)"),
@@ -3794,7 +4109,7 @@ static void q_build_sheet(lv_obj_t *s)
     lv_obj_t *o = q_sheet = lv_obj_create(s);
     lv_obj_set_size(o, UI_W, UI_H);
     lv_obj_set_pos(o, 0, 0);
-    lv_obj_set_style_bg_color(o, C_BG, 0);
+    ui_bg(o, 0, UI_H);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(o, 0, 0);
     lv_obj_set_style_radius(o, 0, 0);
@@ -3837,7 +4152,7 @@ static void q_esheet_refresh(void)
     if (!q_esheet || lv_obj_has_flag(q_esheet, LV_OBJ_FLAG_HIDDEN)) return;
     pmode_t cur = pmode_get();
     for (int i = 0; i < 3; i++)
-        lv_obj_set_style_bg_color(q_esh_opt[i], i == (int)cur ? C_ACC : C_CARD, 0);
+        ui_acc_fill(q_esh_opt[i], i == (int)cur, C_CARD);
     char b[200];
     pmode_info_text(b, sizeof b);
     lv_label_set_text(q_esh_info, strchr(b, '\n') ? strchr(b, '\n') + 1 : b);
@@ -3872,7 +4187,7 @@ static void q_build_esheet(lv_obj_t *s)
     lv_obj_t *o = q_esheet = lv_obj_create(s);
     lv_obj_set_size(o, UI_W, UI_H);
     lv_obj_set_pos(o, 0, 0);
-    lv_obj_set_style_bg_color(o, C_BG, 0);
+    ui_bg(o, 0, UI_H);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(o, 0, 0);
     lv_obj_set_style_radius(o, 0, 0);
@@ -4027,6 +4342,7 @@ static lv_obj_t *q_mk_tile(lv_obj_t *p, int i, const char *icon, const char *txt
     lv_obj_set_style_bg_color(t, C_CARD, 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(t, C_OFF, LV_STATE_PRESSED);
+    ui_card(t);
     lv_obj_set_style_pad_all(t, 0, 0);
     lv_obj_remove_flag(t, LV_OBJ_FLAG_SCROLLABLE);
     bubble(t);
@@ -4057,7 +4373,7 @@ static lv_obj_t *q_mk_level(lv_obj_t *s, int k, int lo, int hi, const char *icon
     lv_obj_set_style_bg_color(sl, C_CARD, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(sl, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(sl, C_ACC, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(sl, lv_color_hex(0x60A5FA), LV_PART_INDICATOR | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(sl, C_ACC_HI, LV_PART_INDICATOR | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(sl, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_style_pad_all(sl, 0, LV_PART_KNOB);
     lv_obj_set_style_shadow_width(sl, 0, LV_PART_KNOB);
@@ -4341,23 +4657,13 @@ bool ui_on_app_event(int32_t ev)
 }
 
 /* ------------------------------------------------------------------ */
-/* Appui long sur le cadran : choix du cadran (Affichage)               */
-/* ------------------------------------------------------------------ */
-static void watch_long_cb(lv_event_t *ev)
-{
-    if (s_cur != SCR_WATCH) return;
-    power_vibrate(VIB_SHORT);
-    nav_open(SCR_SET_DISP, LV_SCR_LOAD_ANIM_MOVE_LEFT);
-}
-
-/* ------------------------------------------------------------------ */
 /* API                                                                  */
 /* ------------------------------------------------------------------ */
 void ui_init(void)
 {
     lv_display_t *disp = lv_display_get_default();
-    lv_theme_t *th = lv_theme_default_init(disp, C_ACC, lv_color_hex(0x6B7280), true, &font_text);
-    lv_display_set_theme(disp, th);
+    (void)disp;
+    theme_activate();
     i18n_set(settings_get()->lang);
     emoji_init();                             /* sans pack : les émojis ne s'affichent pas, le reste oui */
 
@@ -4714,8 +5020,9 @@ void ui_apply_settings(const settings_t *n)
         menu_web_refresh();
         if (s_cur == SCR_MENU) menu_refresh_summaries();
     }
-    if (n->lang != o.lang) {
+    if (n->theme != o.theme) theme_activate();
+    if (n->lang != o.lang || n->theme != o.theme) {
         i18n_set(n->lang);
-        lv_async_call(relang_async, NULL);
+        lv_async_call(rebuild_async, NULL);
     }
 }

@@ -237,7 +237,7 @@ static void refresh_text(void)
     snprintf(b, sizeof b, "%d/%d", s_len, s_max);
     lv_label_set_text(o_count, b);
     lv_obj_set_style_text_color(o_count, s_len >= s_max ? C_BAD : s_len * 10 >= s_max * 9 ? C_WARN : C_DIM, 0);
-    lv_obj_set_style_bg_color(o_send, s_len ? C_ACC : C_OFF, 0);
+    ui_acc_fill(o_send, s_len, C_OFF);
     lv_obj_update_layout(o_box);
     lv_obj_scroll_to_y(o_box, LV_COORD_MAX, LV_ANIM_OFF);
 }
@@ -434,7 +434,7 @@ static void kb_draw_cb(lv_event_t *e)
         if (k->type != K_CHAR && k->type != K_T9 && k->type != K_SPACE) bg = lv_color_hex(0x2A2E36);
         if (k->type == K_SHIFT && s_shift == 1) { bg = C_ACC; }
         if (k->type == K_SHIFT && s_shift == 2) { bg = C_FG; fg = C_BG; }
-        if (k->type == K_T9 && k->arg == s_pick_key && s_pick_key >= 0) bg = lv_color_hex(0x1E3A8A);
+        if (k->type == K_T9 && k->arg == s_pick_key && s_pick_key >= 0) bg = C_SEL;
         if (pr) bg = C_OFF;
         lv_draw_rect_dsc_t r;
         lv_draw_rect_dsc_init(&r);
@@ -988,7 +988,7 @@ void compose_open(lv_obj_t *scr, const char *title, uint32_t draft_id, int max_b
     lv_obj_add_flag(o_root, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(o_root, SCR_W, SCR_H);
     lv_obj_set_pos(o_root, -UI_PAD_X, -UI_PAD_Y);
-    lv_obj_set_style_bg_color(o_root, C_BG, 0);
+    ui_bg(o_root, -UI_PAD_Y, BOARD_LCD_H);
     lv_obj_set_style_bg_opa(o_root, LV_OPA_COVER, 0);
     lv_obj_add_flag(o_root, LV_OBJ_FLAG_CLICKABLE);          /* bloque les touches dessous */
     lv_obj_remove_flag(o_root, LV_OBJ_FLAG_SCROLLABLE);
@@ -1028,7 +1028,7 @@ void compose_open(lv_obj_t *scr, const char *title, uint32_t draft_id, int max_b
     lv_obj_set_width(o_lbl, lv_pct(100));
     lv_obj_set_style_bg_color(o_lbl, C_ACC, LV_PART_SELECTED);
     lv_obj_set_style_bg_opa(o_lbl, LV_OPA_COVER, LV_PART_SELECTED);
-    lv_obj_set_style_text_color(o_lbl, lv_color_white(), LV_PART_SELECTED);
+    lv_obj_set_style_text_color(o_lbl, C_ON_ACC, LV_PART_SELECTED);
 
     o_send = round_btn(o_root, LV_SYMBOL_RIGHT, C_OFF, send_cb, SEND_D);
     lv_obj_set_pos(o_send, BOX_X + BOX_W + 12, BOX_Y);

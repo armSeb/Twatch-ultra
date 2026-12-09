@@ -46,8 +46,11 @@ corners)*
   RTC keeps UTC.
 - **Three watch faces**: *Retro* (ivory dial, blued hands, battery as power reserve, date
   window, small seconds), *Pub* (full-screen, following the panel's rounded edge, bottle green
-  and brass, harp, FUEL gauge, OPEN/CLOSED sign for the phone link) and *Digital*. Black
-  backgrounds everywhere else: on AMOLED, black pixels draw nothing.
+  and brass, harp, FUEL gauge, OPEN/CLOSED sign for the phone link) and *Digital*.
+- **Three matching themes** (*Settings › Display*): *Pub* (bottle green, brass, cream),
+  *Retro* (warm brown, blued steel, cream) and *Digital* (black and blue). A theme also sets
+  its watch face; the *Watch face* choice below lets you mix them. Near-black backgrounds
+  everywhere: on AMOLED, black pixels draw nothing.
 - **Apps**: *Stopwatch* (laps), *Timer* (beeps and vibrates even with the screen off, then
   reopens), *Torch*, *Steps*, **Wi-Fi analyzer**, **WebRX** (listen to your OpenWebRX /
   OpenWebRX+ receivers over Wi-Fi on the watch speaker — [guide](docs/en/webrx.md)),
@@ -109,7 +112,6 @@ corners)*
 | Watch face | swipe ↓ | Control center (close: ↑ or button) |
 | Anywhere else | pull down from the top edge | Control center over the screen or app, which keeps running |
 | Watch face | swipe ← | Apps and settings |
-| Watch face | long press | Choose the watch face |
 | Anywhere else | swipe → or « ‹ » | Back to where you came from |
 | Screen off | double tap | Wake up |
 | Screen off | raise / turn the wrist | Wake up, if *Raise to wake* is on |

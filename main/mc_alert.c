@@ -138,7 +138,7 @@ static void build(void)
     lv_obj_remove_style_all(s_card);
     lv_obj_set_size(s_card, BOARD_LCD_W, BOARD_LCD_H);
     lv_obj_set_pos(s_card, 0, 0);
-    lv_obj_set_style_bg_color(s_card, C_BG, 0);
+    ui_bg(s_card, -UI_PAD_Y, BOARD_LCD_H);
     lv_obj_set_style_bg_opa(s_card, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_hor(s_card, UI_PAD_X + S(6), 0);
     lv_obj_set_style_pad_top(s_card, UI_PAD_Y + S(6), 0);

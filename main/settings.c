@@ -28,6 +28,7 @@ static settings_t s_set = {
     .night_lora = true,
     .eco_auto = true,
     .mesh_alert = true,
+    .theme = 2,               /* Digital : l'aspect d'avant les thèmes */
 };
 
 void settings_load(void)
@@ -76,6 +77,7 @@ void settings_load(void)
     if (nvs_get_u8(h, "nlora", &u8) == ESP_OK) s_set.night_lora = u8;
     if (nvs_get_u8(h, "malrt", &u8) == ESP_OK) s_set.mesh_alert = u8;
     if (nvs_get_u8(h, "eauto", &u8) == ESP_OK) s_set.eco_auto = u8;
+    if (nvs_get_u8(h, "theme", &u8) == ESP_OK && u8 <= 2) s_set.theme = u8;
     nvs_close(h);
     ESP_LOGI(TAG, "lum=%u veille=%us vib=%d bt=%d tz=%+d min", s_set.brightness,
              s_set.screen_timeout_s, s_set.vibrate, s_set.ble_enabled, s_set.tz_offset_min);
@@ -125,6 +127,7 @@ void settings_save(void)
     nvs_set_u8(h, "nto", s_set.night_to);
     nvs_set_u8(h, "nlora", s_set.night_lora);
     nvs_set_u8(h, "eauto", s_set.eco_auto);
+    nvs_set_u8(h, "theme", s_set.theme);
     nvs_set_u8(h, "malrt", s_set.mesh_alert);
     nvs_commit(h);
     nvs_close(h);

@@ -417,7 +417,7 @@ static void reg_open(bool pick, const uint8_t *peer, const char *chan)
     r_panel = ui_container(v_scr);
     lv_obj_add_flag(r_panel, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(r_panel, UI_W, UI_H);
-    lv_obj_set_style_bg_color(r_panel, C_BG, 0);
+    ui_bg(r_panel, 0, UI_H);
     lv_obj_set_style_bg_opa(r_panel, LV_OPA_COVER, 0);
     lv_obj_add_flag(r_panel, LV_OBJ_FLAG_CLICKABLE);
     ui_bubble(r_panel);
@@ -483,7 +483,7 @@ static void meta_text(const mc_msg_t *m, lv_obj_t *mt)
     char meta[64], when[16];
     bool out = m->flags & MC_F_OUT;
     fmt_stamp(m->ts, when, sizeof when);
-    lv_color_t col = out ? lv_color_hex(0x93C5FD) : C_DIM;
+    lv_color_t col = out ? C_ACC_HI : C_DIM;
     if (out && (m->flags & MC_F_WATCH)) {
         bool chan = m->kind == MC_CONV_CHANNEL;
         if (m->flags & MC_F_ACK) {
@@ -648,7 +648,7 @@ static void sheet_open(binfo_t *bi)
     lv_obj_add_flag(s_sheet, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(s_sheet, UI_W + 2 * UI_PAD_X, UI_H + 2 * UI_PAD_Y);
     lv_obj_set_pos(s_sheet, -UI_PAD_X, -UI_PAD_Y);
-    lv_obj_set_style_bg_color(s_sheet, C_BG, 0);
+    ui_bg(s_sheet, -UI_PAD_Y, BOARD_LCD_H);
     lv_obj_set_style_bg_opa(s_sheet, LV_OPA_60, 0);
     lv_obj_remove_flag(s_sheet, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(s_sheet, LV_OBJ_FLAG_GESTURE_BUBBLE);     /* glisser ↓ : fermer la fiche seulement */
@@ -735,7 +735,7 @@ static void add_bubble(const mc_msg_t *m, bool at_top)
     lv_obj_t *c = ui_container(row);
     lv_obj_set_size(c, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_style_max_width(c, UI_W * 82 / 100, 0);
-    lv_obj_set_style_bg_color(c, out ? lv_color_hex(0x1E3A8A) : C_CARD, 0);
+    lv_obj_set_style_bg_color(c, out ? C_SEL : C_CARD, 0);
     lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(c, S(10), 0);
     lv_obj_set_style_pad_all(c, S(7), 0);
@@ -744,7 +744,7 @@ static void add_bubble(const mc_msg_t *m, bool at_top)
     ui_bubble(c);
     if (m->flags & MC_F_WATCH) {                /* en échec : toucher pour renvoyer */
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_bg_color(c, lv_color_hex(0x2B4BA8), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(c, C_OFF, LV_STATE_PRESSED);
         lv_obj_add_event_cb(c, bubble_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)m->seq);
     }
 
@@ -916,7 +916,7 @@ static void open_conv(const mc_conv_t *cv)
     c_panel = ui_container(v_scr);
     lv_obj_add_flag(c_panel, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(c_panel, UI_W, UI_H);
-    lv_obj_set_style_bg_color(c_panel, C_BG, 0);
+    ui_bg(c_panel, 0, UI_H);
     lv_obj_set_style_bg_opa(c_panel, LV_OPA_COVER, 0);
     lv_obj_add_flag(c_panel, LV_OBJ_FLAG_CLICKABLE);          /* bloque les touches dessous */
     ui_bubble(c_panel);
@@ -1060,7 +1060,7 @@ static void add_row(int i)
     if (cv->unread) {
         char u[8];
         snprintf(u, sizeof u, "%u", cv->unread > 99 ? 99 : cv->unread);
-        lv_obj_t *b = ui_label(r, &font_small, lv_color_white(), u);
+        lv_obj_t *b = ui_label(r, &font_small, C_ON_ACC, u);
         lv_obj_set_style_bg_color(b, C_ACC, 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);

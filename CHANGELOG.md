@@ -2,6 +2,46 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.10.2 — 2026-12-09
+
+- Cards and buttons get their gradient back, dithered like the background (LVGL draws the
+  rounded corners and the rim, the inside is repainted with the dithered gradient of the current
+  state: normal, pressed or accent).
+
+## 0.10.1 — 2026-12-09
+
+- App grid: the background between the app discs is the theme's background again (it showed the
+  gradient's top colour).
+- Background gradients drawn dithered (4 x 4 Bayer) straight into the render strip: no more
+  visible colour steps, at the cost of a plain fill. Cards are plain again (their small gradient
+  also showed steps); the rims and the glow stay.
+
+## 0.10.0 — 2026-12-09
+
+- Richer themes: screen backgrounds in a vertical gradient (bottle green, warm brown or night
+  blue at the top, black below for the AMOLED), cards with a gradient and, on Pub and Retro, a
+  brass / old-gold rim; on Digital the active choice glows. Settings entries get gradient icon
+  discs, app-grid discs get a gradient (and a rim on Pub and Retro). Screen titles use a font
+  per theme (DejaVu Serif Bold on Pub and Retro, JetBrains Mono ExtraBold on Digital, see
+  `tools/gen_title_fonts.sh`) with a small ornament underneath.
+
+## 0.9.1 — 2026-12-09
+
+- Themes: no more leftover blue. Pressed sliders (control center, now playing), sent MeshCore
+  bubbles and their status line, the current station in Radio and WebRX, the Wi-Fi scan
+  indicator and the selected T9 key now follow the theme.
+
+## 0.9.0 — 2026-12-09
+
+- Themes: *Pub* (bottle green, brass, cream), *Retro* (warm brown, blued steel, cream) and
+  *Digital* (black and blue, the previous look and the default). Chosen in *Settings › Display*
+  with three preview tiles; a theme also sets its watch face, and the *Watch face* choice below
+  still lets you mix them. Also settable from the web server. Every screen is rebuilt in the new
+  colours without a restart. Text on accent fills (buttons, control-center tiles, selected
+  choices) switches to a dark colour where the accent is light.
+- The long press on the watch face no longer opens the face choice (it was often triggered by
+  accident).
+
 ## 0.8.7 — 2026-12-08
 
 - Keyboard: automatic capital after a prefilled reply mention (« @[name] »), as at the start of a
