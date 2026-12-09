@@ -2,6 +2,7 @@
 #include "esp_attr.h"
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include "lvgl.h"
 #include "face_bake.h"
 #include "src/display/lv_display_private.h"   /* act_scr / prev_scr / scr_to_load */
@@ -111,6 +112,8 @@ static void theme_activate(void)
     /* style partagé des cartes : un seul objet style, mis à jour au changement */
     static bool inited;
     if (!inited) { lv_style_init(&s_card_st); inited = true; }
+    lv_style_set_bg_grad_color(&s_card_st, g_ui_pal.card2);
+    lv_style_set_bg_grad_dir(&s_card_st, LV_GRAD_DIR_VER);
     lv_style_set_border_width(&s_card_st, g_ui_pal.rim ? 2 : 0);
     lv_style_set_border_color(&s_card_st, g_ui_pal.acc2);
     lv_style_set_border_opa(&s_card_st, LV_OPA_70);
@@ -500,9 +503,56 @@ void ui_bg(lv_obj_t *o, int y, int h)
     lv_obj_set_style_bg_grad_stop(o, stop > 255 ? 255 : stop, 0);
 }
 
+/* Cartes : LVGL dessine le fond arrondi (bords lissés) et le liseré, puis on
+ * repeint l'intérieur avec le même dégradé tramé, entre les couleurs du
+ * style courant (appuyé, accent…). Les coins et le liseré restent ceux de
+ * LVGL : à un niveau près, la même couleur que notre trame. */
+static void card_draw_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_current_target(e);
+    if (lv_obj_get_style_bg_grad_dir(o, 0) != LV_GRAD_DIR_VER || lv_obj_get_style_bg_opa(o, 0) < LV_OPA_MAX ||
+        lv_obj_get_style_opa_recursive(o, LV_PART_MAIN) < LV_OPA_MAX) return;
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_draw_buf_t *db = layer->draw_buf;
+    if (!db || layer->color_format != LV_COLOR_FORMAT_RGB565 || db->header.cf != LV_COLOR_FORMAT_RGB565) return;
+    for (lv_draw_task_t *t = layer->draw_task_head; t; t = t->next)
+        if (t->state != LV_DRAW_TASK_STATE_READY) return;
+    lv_area_t co, a;
+    lv_obj_get_coords(o, &co);
+    if (!lv_area_intersect(&a, &layer->_clip_area, &co) || !lv_area_intersect(&a, &a, &layer->buf_area)) return;
+    int32_t w = lv_area_get_width(&co), h = lv_area_get_height(&co);
+    int32_t bw = lv_obj_get_style_border_width(o, 0) + 1;          /* liseré + 1 px lissé */
+    int32_t r = lv_obj_get_style_radius(o, 0);
+    r = LV_MIN(r, LV_MIN(w, h) / 2);
+    lv_color_t t = lv_obj_get_style_bg_color(o, 0), b = lv_obj_get_style_bg_grad_color(o, 0);
+    uint32_t dstride = db->header.stride;
+    for (int32_t y = LV_MAX(a.y1, co.y1 + bw); y <= LV_MIN(a.y2, co.y2 - bw); y++) {
+        int32_t ry = y - co.y1, inset = bw;
+        int32_t dy = ry < r ? r - ry : (ry >= h - r ? ry - (h - 1 - r) : 0);
+        if (dy > 0) {
+            float fdy = (float)dy - 0.5f;
+            inset = r - (int32_t)sqrtf((float)(r * r) - fdy * fdy) + bw + 1;
+        }
+        int32_t x1 = LV_MAX(a.x1, co.x1 + inset), x2 = LV_MIN(a.x2, co.x2 - inset);
+        if (x1 > x2) continue;
+        uint32_t k = (uint32_t)ry * 256 / (uint32_t)(h > 1 ? h - 1 : 1);
+        uint32_t rr = t.red * (256 - k) + b.red * k, g = t.green * (256 - k) + b.green * k,
+                 bl = t.blue * (256 - k) + b.blue * k;
+        const uint8_t *th = BAYER4[ry & 3];
+        uint16_t pat[4];
+        for (int i = 0; i < 4; i++)
+            pat[i] = (uint16_t)(dith_ch(rr, 31, th[i]) << 11 | dith_ch(g, 63, th[i]) << 5 | dith_ch(bl, 31, th[i]));
+        uint16_t *d = (uint16_t *)(db->data + (size_t)(y - layer->buf_area.y1) * dstride) - layer->buf_area.x1;
+        int ph = (int)((x1 - co.x1) & 3);
+        for (int32_t x = x1; x <= x2; x++) { d[x] = pat[ph]; ph = (ph + 1) & 3; }
+    }
+}
+
 void ui_card(lv_obj_t *o)
 {
     lv_obj_add_style(o, &s_card_st, 0);
+    /* le sélecteur segmenté dessine ses boutons dans le même événement : pas de trame */
+    if (!lv_obj_check_type(o, &lv_buttonmatrix_class)) lv_obj_add_event_cb(o, card_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
 }
 
 void ui_acc_fill(lv_obj_t *o, bool on, lv_color_t off_bg)
@@ -2030,6 +2080,7 @@ static lv_obj_t *mk_segmented(lv_obj_t *col, const char *const *map, lv_event_cb
     lv_obj_set_style_pad_gap(m, S(3), 0);
     lv_obj_set_style_bg_color(m, C_CARD, 0);
     ui_card(m);
+    lv_obj_set_style_bg_grad_dir(m, LV_GRAD_DIR_NONE, 0);   /* pas de trame ici : aplat (sans paliers) */
     lv_obj_set_style_radius(m, S(10), 0);
     lv_obj_set_style_bg_color(m, C_CARD, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(m, C_ACC, LV_PART_ITEMS | LV_STATE_CHECKED);

@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.10.2 — 2026-12-09
+
+- Cards and buttons get their gradient back, dithered like the background (LVGL draws the
+  rounded corners and the rim, the inside is repainted with the dithered gradient of the current
+  state: normal, pressed or accent).
+
 ## 0.10.1 — 2026-12-09
 
 - App grid: the background between the app discs is the theme's background again (it showed the
