@@ -6,6 +6,8 @@
 #include "face_bake.h"
 #include "src/display/lv_display_private.h"   /* act_scr / prev_scr / scr_to_load */
 #include "src/widgets/slider/lv_slider_private.h" /* dragging (garde des curseurs) */
+#include "src/misc/lv_area_private.h"         /* lv_area_intersect (fond tramé) */
+#include "src/draw/lv_draw_private.h"          /* état des tâches de dessin */
 #include "fonts/fonts.h"
 #include "face_classic.h"
 #include "face_pub.h"
