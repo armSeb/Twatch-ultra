@@ -756,7 +756,7 @@ static void build_detail(lv_obj_t *scr)
     v_det = lv_obj_create(scr);
     lv_obj_remove_style_all(v_det);
     lv_obj_set_size(v_det, UI_W, UI_H);
-    lv_obj_set_style_bg_color(v_det, C_BG, 0);
+    ui_bg(v_det, 0, UI_H);
     lv_obj_set_style_bg_opa(v_det, LV_OPA_COVER, 0);
     lv_obj_remove_flag(v_det, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_add_flag(v_det, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);

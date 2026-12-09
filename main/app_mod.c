@@ -613,7 +613,7 @@ static void build_list(lv_obj_t *scr)
     v_list = ui_container(scr);
     lv_obj_set_size(v_list, UI_W, UI_H);
     lv_obj_set_pos(v_list, 0, 0);
-    lv_obj_set_style_bg_color(v_list, C_BG, 0);
+    ui_bg(v_list, 0, UI_H);
     lv_obj_set_style_bg_opa(v_list, LV_OPA_COVER, 0);
     lv_obj_remove_flag(v_list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(v_list, LV_OBJ_FLAG_CLICKABLE);            /* n'atteint pas le lecteur dessous */

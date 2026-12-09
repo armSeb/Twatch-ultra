@@ -189,3 +189,5 @@ CONFIG_FATFS_API_ENCODING_UTF_8=y
 # carte SD : saut rapide dans un gros fichier lu (paquet de cartes PMTiles),
 # sans relire la chaîne de clusters à chaque lseek
 CONFIG_FATFS_USE_FASTSEEK=y
+# halo du thème Digital : ombre des tuiles mise en cache (~1 Ko)
+CONFIG_LV_DRAW_SW_SHADOW_CACHE_SIZE=32

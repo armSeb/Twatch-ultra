@@ -246,7 +246,7 @@ static lv_obj_t *panel(lv_obj_t *scr, const char *title, lv_event_cb_t back, lv_
     lv_obj_t *p = ui_container(scr);
     lv_obj_set_size(p, UI_W, UI_H);
     lv_obj_set_pos(p, 0, 0);
-    lv_obj_set_style_bg_color(p, C_BG, 0);
+    ui_bg(p, 0, UI_H);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
     lv_obj_remove_flag(p, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);              /* n'atteint pas l'écran dessous */

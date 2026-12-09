@@ -988,7 +988,7 @@ void compose_open(lv_obj_t *scr, const char *title, uint32_t draft_id, int max_b
     lv_obj_add_flag(o_root, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(o_root, SCR_W, SCR_H);
     lv_obj_set_pos(o_root, -UI_PAD_X, -UI_PAD_Y);
-    lv_obj_set_style_bg_color(o_root, C_BG, 0);
+    ui_bg(o_root, -UI_PAD_Y, BOARD_LCD_H);
     lv_obj_set_style_bg_opa(o_root, LV_OPA_COVER, 0);
     lv_obj_add_flag(o_root, LV_OBJ_FLAG_CLICKABLE);          /* bloque les touches dessous */
     lv_obj_remove_flag(o_root, LV_OBJ_FLAG_SCROLLABLE);

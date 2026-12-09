@@ -15,6 +15,7 @@ static void paint(void)
 {
     if (!s_scr) return;
     lv_obj_set_style_bg_color(s_scr, s_red ? lv_color_hex(0xFF1A00) : lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_grad_dir(s_scr, LV_GRAD_DIR_NONE, 0);
     lv_obj_set_style_text_color(s_hint, s_red ? lv_color_hex(0x7A0D00) : lv_color_hex(0x9A9A9A), 0);
 }
 

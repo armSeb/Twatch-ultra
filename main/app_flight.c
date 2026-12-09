@@ -669,6 +669,7 @@ static void free_all(void)
 static void create(lv_obj_t *scr)
 {
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
+    lv_obj_set_style_bg_grad_dir(scr, LV_GRAD_DIR_NONE, 0);
     S = (gsurf_t){ heap_caps_malloc(W * H * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT), W, H };
     if (!S.px) S.px = heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 #ifdef ESP_PLATFORM

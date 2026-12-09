@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.10.0 — 2026-12-09
+
+- Richer themes: screen backgrounds in a vertical gradient (bottle green, warm brown or night
+  blue at the top, black below for the AMOLED), cards with a gradient and, on Pub and Retro, a
+  brass / old-gold rim; on Digital the active choice glows. Settings entries get gradient icon
+  discs, app-grid discs get a gradient (and a rim on Pub and Retro). Screen titles use a font
+  per theme (DejaVu Serif Bold on Pub and Retro, JetBrains Mono ExtraBold on Digital, see
+  `tools/gen_title_fonts.sh`) with a small ornament underneath.
+
 ## 0.9.1 — 2026-12-09
 
 - Themes: no more leftover blue. Pressed sliders (control center, now playing), sent MeshCore

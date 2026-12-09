@@ -71,23 +71,30 @@ enum { FACE_CLASSIC = 0, FACE_DIGITAL = 1, FACE_PUB = 2 };
                       .dim = LV_COLOR_MAKE(0x8A, 0x8F, 0x98), .off = LV_COLOR_MAKE(0x3A, 0x3D, 0x44), \
                       .card = LV_COLOR_MAKE(0x1A, 0x1D, 0x23), .acc = LV_COLOR_MAKE(0x3B, 0x82, 0xF6), \
                       .on_acc = LV_COLOR_MAKE(0xF2, 0xF2, 0xF2), .acc_hi = LV_COLOR_MAKE(0x60, 0xA5, 0xFA), \
-                      .sel = LV_COLOR_MAKE(0x1E, 0x3A, 0x8A) }
+                      .sel = LV_COLOR_MAKE(0x1E, 0x3A, 0x8A), .top = LV_COLOR_MAKE(0x08, 0x12, 0x30), \
+                      .card2 = LV_COLOR_MAKE(0x0E, 0x10, 0x16), .acc2 = LV_COLOR_MAKE(0x22, 0xD3, 0xEE), \
+                      .title = &font_title_tech, .rim = 0, .glow = 1 }
 static const ui_pal_t THEMES[THEME_N] = {
     [THEME_PUB] = { .bg = LV_COLOR_MAKE(0x03, 0x10, 0x0A), .fg = LV_COLOR_MAKE(0xEF, 0xE2, 0xC2),     /* crème */
                     .dim = LV_COLOR_MAKE(0x9A, 0xAE, 0x96), .off = LV_COLOR_MAKE(0x2A, 0x55, 0x3D),
                     .card = LV_COLOR_MAKE(0x12, 0x3E, 0x28),                                         /* vert bouteille */
                     .acc = LV_COLOR_MAKE(0xC9, 0xA2, 0x4A),                                          /* laiton */
                     .on_acc = LV_COLOR_MAKE(0x08, 0x17, 0x0F), .acc_hi = LV_COLOR_MAKE(0xE6, 0xC4, 0x6E),
-                    .sel = LV_COLOR_MAKE(0x5A, 0x46, 0x14) },
+                    .sel = LV_COLOR_MAKE(0x5A, 0x46, 0x14), .top = LV_COLOR_MAKE(0x0E, 0x34, 0x22),
+                    .card2 = LV_COLOR_MAKE(0x0A, 0x28, 0x19), .acc2 = LV_COLOR_MAKE(0x8C, 0x6A, 0x2A),
+                    .title = &font_title_serif, .rim = 1 },
     [THEME_RETRO] = { .bg = LV_COLOR_MAKE(0x0A, 0x08, 0x06), .fg = LV_COLOR_MAKE(0xF4, 0xEC, 0xD6),   /* lume */
                       .dim = LV_COLOR_MAKE(0xA5, 0x96, 0x7A), .off = LV_COLOR_MAKE(0x4E, 0x42, 0x32),
                       .card = LV_COLOR_MAKE(0x2E, 0x26, 0x1C),                                       /* brun chaud */
                       .acc = LV_COLOR_MAKE(0x6F, 0x92, 0xD8),                                        /* acier bleui */
                       .on_acc = LV_COLOR_MAKE(0x0A, 0x08, 0x06), .acc_hi = LV_COLOR_MAKE(0x9D, 0xB6, 0xEA),
-                      .sel = LV_COLOR_MAKE(0x28, 0x3C, 0x66) },
+                      .sel = LV_COLOR_MAKE(0x28, 0x3C, 0x66), .top = LV_COLOR_MAKE(0x2E, 0x24, 0x18),
+                      .card2 = LV_COLOR_MAKE(0x20, 0x1A, 0x12), .acc2 = LV_COLOR_MAKE(0xA5, 0x8F, 0x62),
+                      .title = &font_title_serif, .rim = 1 },
     [THEME_DIGITAL] = PAL_DIGITAL,
 };
 ui_pal_t g_ui_pal = PAL_DIGITAL;
+static lv_style_t s_card_st;
 static const char *const THEME_NAMES[THEME_N] = { N_("Pub"), N_("Rétro"), N_("Digital") };
 static const uint8_t THEME_FACE[THEME_N] = { FACE_PUB, FACE_CLASSIC, FACE_DIGITAL };
 
@@ -99,6 +106,15 @@ static void theme_activate(void)
     lv_display_t *disp = lv_display_get_default();
     lv_theme_t *th = lv_theme_default_init(disp, C_ACC, lv_color_hex(0x6B7280), true, &font_text);
     lv_display_set_theme(disp, th);
+    /* style partagé des cartes : un seul objet style, mis à jour au changement */
+    static bool inited;
+    if (!inited) { lv_style_init(&s_card_st); inited = true; }
+    lv_style_set_bg_grad_color(&s_card_st, g_ui_pal.card2);
+    lv_style_set_bg_grad_dir(&s_card_st, LV_GRAD_DIR_VER);
+    lv_style_set_border_width(&s_card_st, g_ui_pal.rim ? 2 : 0);
+    lv_style_set_border_color(&s_card_st, g_ui_pal.acc2);
+    lv_style_set_border_opa(&s_card_st, LV_OPA_70);
+    lv_obj_report_style_change(&s_card_st);
 }
 static lv_obj_t *w_time, *w_date, *w_ble, *w_batt, *w_notif, *w_steps;
 /* liste */
@@ -346,8 +362,8 @@ void ui_slider_guard(lv_obj_t *sl)
 static lv_obj_t *mk_screen(void)
 {
     lv_obj_t *s = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(s, C_BG, 0);
     lv_obj_set_style_bg_opa(s, LV_OPA_COVER, 0);
+    ui_bg(s, -UI_PAD_Y, BOARD_LCD_H);
     lv_obj_set_style_text_color(s, C_FG, 0);
     lv_obj_set_style_text_font(s, &font_text, 0);
     lv_obj_set_style_pad_hor(s, UI_PAD_X, 0);     /* hors des coins arrondis */
@@ -386,6 +402,7 @@ static lv_obj_t *mk_button(lv_obj_t *p, const char *txt, lv_color_t bg, lv_event
     lv_obj_set_style_shadow_width(b, 0, 0);
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
     bubble(b);
+    if (lv_color_eq(bg, C_CARD)) ui_card(b);
     lv_obj_t *l = mk_label(b, &font_text, lv_color_eq(bg, C_ACC) ? C_ON_ACC : C_FG, txt);
     lv_obj_center(l);
     return b;
@@ -407,9 +424,42 @@ lv_obj_t *ui_label(lv_obj_t *p, const lv_font_t *f, lv_color_t c, const char *t)
 lv_obj_t *ui_button(lv_obj_t *p, const char *t, lv_color_t bg, lv_event_cb_t cb, void *ud) { return mk_button(p, t, bg, cb, ud); }
 lv_obj_t *ui_container(lv_obj_t *p) { return mk_container(p); }
 
+/* Le dégradé du fond couvre le haut de l'écran (BG_GRAD_H px depuis le bord
+ * de la dalle), puis C_BG : noir sur le bas (AMOLED). Un panneau posé plus bas
+ * reprend le dégradé à sa hauteur, sans raccord visible. */
+#define BG_GRAD_H (BOARD_LCD_H * 3 / 5)
+void ui_bg(lv_obj_t *o, int y, int h)
+{
+    int y0 = y + UI_PAD_Y;                       /* depuis le bord de la dalle */
+    if (y0 < 0) y0 = 0;
+    if (h < 1) h = 1;
+    if (y0 >= BG_GRAD_H || lv_color_eq(g_ui_pal.top, C_BG)) {
+        ui_bg(o, 0, UI_H);
+        lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_NONE, 0);
+        return;
+    }
+    lv_obj_set_style_bg_color(o, lv_color_mix(C_BG, g_ui_pal.top, (uint8_t)(y0 * 255 / BG_GRAD_H)), 0);
+    lv_obj_set_style_bg_grad_color(o, C_BG, 0);
+    lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
+    int stop = (BG_GRAD_H - y0) * 255 / h;
+    lv_obj_set_style_bg_main_stop(o, 0, 0);
+    lv_obj_set_style_bg_grad_stop(o, stop > 255 ? 255 : stop, 0);
+}
+
+void ui_card(lv_obj_t *o)
+{
+    lv_obj_add_style(o, &s_card_st, 0);
+}
+
 void ui_acc_fill(lv_obj_t *o, bool on, lv_color_t off_bg)
 {
     lv_obj_set_style_bg_color(o, on ? C_ACC : off_bg, 0);
+    lv_obj_set_style_bg_grad_color(o, on ? g_ui_pal.acc2 : g_ui_pal.card2, 0);
+    if (g_ui_pal.glow) {
+        lv_obj_set_style_shadow_width(o, on ? S(12) : 0, 0);
+        lv_obj_set_style_shadow_color(o, C_ACC, 0);
+        lv_obj_set_style_shadow_opa(o, LV_OPA_60, 0);
+    }
     uint32_t n = lv_obj_get_child_count(o);
     for (uint32_t i = 0; i < n; i++) {
         lv_obj_t *c = lv_obj_get_child(o, i);
@@ -1544,6 +1594,11 @@ static void mk_theme_tile(lv_obj_t *row, uint8_t t)
     lv_obj_set_style_pad_all(b, 0, 0);
     lv_obj_set_style_border_width(b, S(3), 0);
     lv_obj_set_style_border_color(b, t == settings_get()->theme ? C_ACC : p->card, 0);
+    if (t == settings_get()->theme && g_ui_pal.glow) {
+        lv_obj_set_style_shadow_width(b, S(12), 0);
+        lv_obj_set_style_shadow_color(b, C_ACC, 0);
+        lv_obj_set_style_shadow_opa(b, LV_OPA_60, 0);
+    }
     lv_obj_set_style_bg_color(b, p->off, LV_STATE_PRESSED);
     lv_obj_add_event_cb(b, menu_theme_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)t);
     bubble(b);
@@ -1801,8 +1856,28 @@ int ui_header(lv_obj_t *s, const char *title)
     bubble(hdr);
     lv_obj_t *ar = mk_label(hdr, &font_title, C_ACC, LV_SYMBOL_LEFT);
     lv_obj_align(ar, LV_ALIGN_LEFT_MID, S(12), 0);
-    lv_obj_t *t = mk_label(hdr, &font_title, C_FG, title);
-    lv_obj_align(t, LV_ALIGN_LEFT_MID, S(36), 0);
+    lv_obj_t *t = mk_label(hdr, g_ui_pal.title, g_ui_pal.rim ? C_ACC : C_FG, title);
+    lv_obj_align(t, LV_ALIGN_LEFT_MID, S(36), -S(2));
+    /* ornement sous le titre : filet (et point central sur Pub / Rétro) */
+    lv_obj_update_layout(t);
+    int32_t tw = lv_obj_get_width(t);
+    if (tw > S(16)) {
+        lv_obj_t *ln = mk_container(hdr);
+        lv_obj_set_size(ln, tw, 2);
+        lv_obj_set_style_bg_opa(ln, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(ln, g_ui_pal.acc2, 0);
+        lv_obj_remove_flag(ln, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_align_to(ln, t, LV_ALIGN_OUT_BOTTOM_MID, 0, 1);
+        if (g_ui_pal.rim) {
+            lv_obj_t *dot = mk_container(hdr);
+            lv_obj_set_size(dot, 8, 8);
+            lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+            lv_obj_set_style_bg_color(dot, C_ACC, 0);
+            lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_align_to(dot, ln, LV_ALIGN_CENTER, 0, 0);
+        }
+    }
     return S(40);
 }
 
@@ -1836,15 +1911,26 @@ static lv_obj_t *mk_entry(lv_obj_t *col, const char *icon, const char *title, sc
     lv_obj_set_style_pad_all(b, 0, 0);
     lv_obj_add_event_cb(b, menu_nav_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)target);
     bubble(b);
-    lv_obj_t *ic = mk_label(b, &font_title, C_ACC, icon);
-    lv_obj_align(ic, LV_ALIGN_LEFT_MID, S(12), 0);
+    ui_card(b);
+    /* pastille d'icône en dégradé (accent → accent 2) */
+    lv_obj_t *pc = mk_container(b);
+    lv_obj_set_size(pc, S(32), S(32));
+    lv_obj_align(pc, LV_ALIGN_LEFT_MID, S(6), 0);
+    lv_obj_set_style_radius(pc, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(pc, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(pc, C_ACC, 0);
+    lv_obj_set_style_bg_grad_color(pc, g_ui_pal.acc2, 0);
+    lv_obj_set_style_bg_grad_dir(pc, LV_GRAD_DIR_VER, 0);
+    lv_obj_remove_flag(pc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *ic = mk_label(pc, &font_text, C_ON_ACC, icon);
+    lv_obj_center(ic);
     lv_obj_t *t = mk_label(b, &font_text, C_FG, title);
     lv_obj_align(t, LV_ALIGN_TOP_LEFT, S(44), S(7));
     lv_obj_t *sm = mk_label(b, &font_small, C_DIM, "");
     lv_label_set_long_mode(sm, LV_LABEL_LONG_DOT);
     lv_obj_set_width(sm, S(140));
     lv_obj_align(sm, LV_ALIGN_TOP_LEFT, S(44), S(28));
-    lv_obj_t *ch = mk_label(b, &font_text, C_OFF, LV_SYMBOL_RIGHT);
+    lv_obj_t *ch = mk_label(b, &font_text, C_ACC, LV_SYMBOL_RIGHT);
     lv_obj_align(ch, LV_ALIGN_RIGHT_MID, -S(10), 0);
     if (sum_out) *sum_out = sm;
     return b;
@@ -1889,7 +1975,7 @@ static lv_obj_t *mk_segmented(lv_obj_t *col, const char *const *map, lv_event_cb
     lv_obj_set_style_pad_all(m, S(3), 0);
     lv_obj_set_style_pad_gap(m, S(3), 0);
     lv_obj_set_style_bg_color(m, C_CARD, 0);
-    lv_obj_set_style_border_width(m, 0, 0);
+    ui_card(m);
     lv_obj_set_style_radius(m, S(10), 0);
     lv_obj_set_style_bg_color(m, C_CARD, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(m, C_ACC, LV_PART_ITEMS | LV_STATE_CHECKED);
@@ -1914,7 +2000,7 @@ lv_obj_t *ui_wifi_gate(lv_obj_t *scr, int top, lv_color_t accent, lv_event_cb_t 
     lv_obj_remove_style_all(g);
     lv_obj_set_size(g, UI_W, UI_H - top);
     lv_obj_set_pos(g, 0, top);
-    lv_obj_set_style_bg_color(g, C_BG, 0);
+    ui_bg(g, top, UI_H - top);
     lv_obj_set_style_bg_opa(g, LV_OPA_COVER, 0);
     lv_obj_remove_flag(g, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(g, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
@@ -2494,7 +2580,7 @@ static void build_menu(void)
     m_confirm = lv_obj_create(s_scr[SCR_SET_BT]);
     lv_obj_remove_style_all(m_confirm);
     lv_obj_set_size(m_confirm, UI_W, UI_H);
-    lv_obj_set_style_bg_color(m_confirm, C_BG, 0);
+    ui_bg(m_confirm, 0, UI_H);
     lv_obj_set_style_bg_opa(m_confirm, LV_OPA_80, 0);
     lv_obj_add_flag(m_confirm, LV_OBJ_FLAG_CLICKABLE);          /* bloque les touches dessous */
     lv_obj_t *card = lv_obj_create(m_confirm);
@@ -2622,7 +2708,7 @@ static lv_obj_t *mk_modal(lv_obj_t *parent, const char *q, const char *sub, cons
     lv_obj_set_size(m, UI_W, UI_H);
     lv_obj_add_flag(m, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_pos(m, 0, 0);
-    lv_obj_set_style_bg_color(m, C_BG, 0);
+    ui_bg(m, 0, UI_H);
     lv_obj_set_style_bg_opa(m, LV_OPA_80, 0);
     lv_obj_add_flag(m, LV_OBJ_FLAG_CLICKABLE);              /* bloque les touches dessous */
     lv_obj_t *card = lv_obj_create(m);
@@ -3530,8 +3616,15 @@ static void launch_cell_fill(lv_obj_t *cell, int i, int cell_w, int disc_sz)
     lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 6);
     lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(disc, 0, 0);
-    lv_obj_set_style_bg_color(disc, lv_color_hex(s_launch[i].color), 0);
+    lv_color_t dc = lv_color_hex(s_launch[i].color);
+    lv_obj_set_style_bg_color(disc, lv_color_lighten(dc, LV_OPA_20), 0);
+    lv_obj_set_style_bg_grad_color(disc, lv_color_darken(dc, LV_OPA_40), 0);
+    lv_obj_set_style_bg_grad_dir(disc, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_opa(disc, LV_OPA_COVER, 0);
+    if (g_ui_pal.rim) {
+        lv_obj_set_style_border_width(disc, 3, 0);
+        lv_obj_set_style_border_color(disc, g_ui_pal.acc2, 0);
+    }
     lv_obj_remove_flag(disc, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     bubble(disc);
     lv_obj_t *ic = mk_label(disc, &font_title, lv_color_hex(0x000000), s_launch[i].icon);
@@ -3576,6 +3669,7 @@ static void build_launcher(void)
            CELL_W = (BOARD_LCD_W - 2 * PAD_X) / COLS,
            CELL_H = 136, DISC = S(58) };
     lv_obj_t *s = s_scr[SCR_LAUNCHER] = mk_screen();
+    ui_bg(s, BOARD_LCD_H, 1);                  /* fond uni : les cases en image sont opaques */
     lv_obj_set_style_pad_all(s, 0, 0);
 
     lv_obj_t *grid = mk_container(s);
@@ -3604,6 +3698,8 @@ static void build_launcher(void)
         lv_obj_t *cell = mk_container(proto);
         lv_obj_set_size(cell, CELL_W, CELL_H);
         launch_cell_fill(cell, i, CELL_W, DISC);
+        lv_obj_set_style_bg_color(cell, C_BG, 0);       /* image RGB565 sans alpha : fond du thème */
+        lv_obj_set_style_bg_opa(cell, LV_OPA_COVER, 0);
         lv_obj_update_layout(cell);
         lv_draw_buf_t *buf = lv_snapshot_take(cell, LV_COLOR_FORMAT_RGB565);
         if (buf) {
@@ -3908,7 +4004,7 @@ static void q_build_sheet(lv_obj_t *s)
     lv_obj_t *o = q_sheet = lv_obj_create(s);
     lv_obj_set_size(o, UI_W, UI_H);
     lv_obj_set_pos(o, 0, 0);
-    lv_obj_set_style_bg_color(o, C_BG, 0);
+    ui_bg(o, 0, UI_H);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(o, 0, 0);
     lv_obj_set_style_radius(o, 0, 0);
@@ -3986,7 +4082,7 @@ static void q_build_esheet(lv_obj_t *s)
     lv_obj_t *o = q_esheet = lv_obj_create(s);
     lv_obj_set_size(o, UI_W, UI_H);
     lv_obj_set_pos(o, 0, 0);
-    lv_obj_set_style_bg_color(o, C_BG, 0);
+    ui_bg(o, 0, UI_H);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(o, 0, 0);
     lv_obj_set_style_radius(o, 0, 0);
@@ -4141,6 +4237,7 @@ static lv_obj_t *q_mk_tile(lv_obj_t *p, int i, const char *icon, const char *txt
     lv_obj_set_style_bg_color(t, C_CARD, 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(t, C_OFF, LV_STATE_PRESSED);
+    ui_card(t);
     lv_obj_set_style_pad_all(t, 0, 0);
     lv_obj_remove_flag(t, LV_OBJ_FLAG_SCROLLABLE);
     bubble(t);

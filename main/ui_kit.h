@@ -16,6 +16,12 @@ typedef struct {
     lv_color_t bg, fg, dim, off, card, acc, on_acc;   /* on_acc : texte posé sur C_ACC */
     lv_color_t acc_hi;                                /* accent appuyé (plus clair) */
     lv_color_t sel;                                   /* fond sombre teinté : choix courant, bulle envoyée */
+    lv_color_t top;                                   /* haut du fond en dégradé (vers bg) */
+    lv_color_t card2;                                 /* bas des cartes en dégradé */
+    lv_color_t acc2;                                  /* liseré, ornement, bas des pastilles */
+    const lv_font_t *title;                           /* police des titres d'écran */
+    uint8_t rim;                                      /* cartes cerclées d'un liseré (Pub, Rétro) */
+    uint8_t glow;                                     /* halo sous l'élément actif (Digital) */
 } ui_pal_t;
 extern ui_pal_t g_ui_pal;
 enum { THEME_PUB = 0, THEME_RETRO, THEME_DIGITAL, THEME_N };
@@ -72,6 +78,11 @@ lv_obj_t *ui_button(lv_obj_t *parent, const char *text, lv_color_t bg, lv_event_
 lv_obj_t *ui_container(lv_obj_t *parent);
 /* fond accent (on) ou off_bg, texte des labels enfants assorti (C_ON_ACC sur l'accent) */
 void      ui_acc_fill(lv_obj_t *obj, bool on, lv_color_t off_bg);
+/* fond opaque du thème (dégradé du haut de l'écran) pour un panneau posé à y
+ * (coordonnées de l'écran, sous la marge) ; remplace bg_color = C_BG */
+void      ui_bg(lv_obj_t *obj, int y, int h);
+/* style « carte » du thème : dégradé vertical et liseré (sur fond C_CARD) */
+void      ui_card(lv_obj_t *obj);
 void      ui_bubble(lv_obj_t *obj);          /* laisse remonter les gestes au parent */
 void      ui_toast(const char *text);        /* message bref par-dessus n'importe quel écran */
 /* en-tête « ‹ Titre » qui ramène à l'écran d'origine ; renvoie la hauteur occupée */

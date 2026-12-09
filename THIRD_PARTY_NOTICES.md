@@ -21,6 +21,8 @@ tiers suivants, chacun sous sa propre licence.*
 | [LVGL](https://github.com/lvgl/lvgl) 9.2.2 | linked | LVGL Kft | MIT |
 | [Montserrat](https://github.com/JulietaUla/Montserrat) (Medium), converted to bitmaps in `main/fonts/` | embedded | Julieta Ulanovsky and contributors | SIL Open Font License 1.1 |
 | [DejaVu Sans](https://dejavu-fonts.github.io) (Greek, arrows, maths, symbols), converted to bitmaps in `main/fonts/` | embedded | Bitstream, Inc.; DejaVu changes are in the public domain | Bitstream Vera Fonts license (permissive) |
+| [DejaVu Serif](https://dejavu-fonts.github.io) Bold (titles of the Pub and Retro themes), converted to bitmaps in `main/fonts/font_title_serif.c` | embedded | Bitstream, Inc.; DejaVu changes are in the public domain | Bitstream Vera Fonts license (permissive) |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) ExtraBold (titles of the Digital theme), converted to bitmaps in `main/fonts/font_title_tech.c` | embedded | JetBrains s.r.o. | SIL Open Font License 1.1 |
 | [Twemoji](https://github.com/jdecked/twemoji) graphics, resized and compressed in `assets/emoji.bin` (`tools/gen_emoji.py`) | flashed in the `emoji` partition | Twitter, Inc. and other contributors | **CC BY 4.0** |
 | [Font Awesome Free](https://fontawesome.com) 5 icons, converted to bitmaps in `main/fonts/` | embedded | Fonticons, Inc. | Icons: CC BY 4.0 — font files: SIL OFL 1.1 |
 | BHY2 Sensor API 1.6.0 and the BHI260AP firmware image, in [`components/bhy2/`](components/bhy2/) (see its `NOTICE.md`), from [boschsensortec/BHY2_SensorAPI](https://github.com/boschsensortec/BHY2_SensorAPI) | linked and embedded (step counter, raise to wake) | Bosch Sensortec GmbH | BSD-3-Clause |

@@ -417,7 +417,7 @@ static void reg_open(bool pick, const uint8_t *peer, const char *chan)
     r_panel = ui_container(v_scr);
     lv_obj_add_flag(r_panel, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(r_panel, UI_W, UI_H);
-    lv_obj_set_style_bg_color(r_panel, C_BG, 0);
+    ui_bg(r_panel, 0, UI_H);
     lv_obj_set_style_bg_opa(r_panel, LV_OPA_COVER, 0);
     lv_obj_add_flag(r_panel, LV_OBJ_FLAG_CLICKABLE);
     ui_bubble(r_panel);
@@ -648,7 +648,7 @@ static void sheet_open(binfo_t *bi)
     lv_obj_add_flag(s_sheet, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(s_sheet, UI_W + 2 * UI_PAD_X, UI_H + 2 * UI_PAD_Y);
     lv_obj_set_pos(s_sheet, -UI_PAD_X, -UI_PAD_Y);
-    lv_obj_set_style_bg_color(s_sheet, C_BG, 0);
+    ui_bg(s_sheet, -UI_PAD_Y, BOARD_LCD_H);
     lv_obj_set_style_bg_opa(s_sheet, LV_OPA_60, 0);
     lv_obj_remove_flag(s_sheet, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(s_sheet, LV_OBJ_FLAG_GESTURE_BUBBLE);     /* glisser ↓ : fermer la fiche seulement */
@@ -916,7 +916,7 @@ static void open_conv(const mc_conv_t *cv)
     c_panel = ui_container(v_scr);
     lv_obj_add_flag(c_panel, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_size(c_panel, UI_W, UI_H);
-    lv_obj_set_style_bg_color(c_panel, C_BG, 0);
+    ui_bg(c_panel, 0, UI_H);
     lv_obj_set_style_bg_opa(c_panel, LV_OPA_COVER, 0);
     lv_obj_add_flag(c_panel, LV_OBJ_FLAG_CLICKABLE);          /* bloque les touches dessous */
     ui_bubble(c_panel);
