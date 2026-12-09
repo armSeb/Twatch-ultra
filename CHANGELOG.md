@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.10.1 — 2026-12-09
+
+- App grid: the background between the app discs is the theme's background again (it showed the
+  gradient's top colour).
+- Background gradients drawn dithered (4 x 4 Bayer) straight into the render strip: no more
+  visible colour steps, at the cost of a plain fill. Cards are plain again (their small gradient
+  also showed steps); the rims and the glow stay.
+
 ## 0.10.0 — 2026-12-09
 
 - Richer themes: screen backgrounds in a vertical gradient (bottle green, warm brown or night

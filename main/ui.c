@@ -109,8 +109,6 @@ static void theme_activate(void)
     /* style partagé des cartes : un seul objet style, mis à jour au changement */
     static bool inited;
     if (!inited) { lv_style_init(&s_card_st); inited = true; }
-    lv_style_set_bg_grad_color(&s_card_st, g_ui_pal.card2);
-    lv_style_set_bg_grad_dir(&s_card_st, LV_GRAD_DIR_VER);
     lv_style_set_border_width(&s_card_st, g_ui_pal.rim ? 2 : 0);
     lv_style_set_border_color(&s_card_st, g_ui_pal.acc2);
     lv_style_set_border_opa(&s_card_st, LV_OPA_70);
@@ -428,16 +426,70 @@ lv_obj_t *ui_container(lv_obj_t *p) { return mk_container(p); }
  * de la dalle), puis C_BG : noir sur le bas (AMOLED). Un panneau posé plus bas
  * reprend le dégradé à sa hauteur, sans raccord visible. */
 #define BG_GRAD_H (BOARD_LCD_H * 3 / 5)
+
+/* Le RGB565 n'a que 32 à 64 niveaux par couleur : un dégradé sombre sur 300
+ * lignes fait des paliers visibles. On le dessine donc nous-mêmes, tramé
+ * (matrice de Bayer 4 x 4), directement dans la bande de rendu, comme les
+ * cadrans (face_bake.c) : aussi rapide qu'un aplat. LVGL dessine son
+ * dégradé ordinaire quand ce n'est pas possible (fondu, calque). */
+static const uint8_t BAYER4[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+
+/* canal 8 bits (x256) → niveau sur `max` (31 ou 63), arrondi selon le seuil */
+static inline uint16_t dith_ch(uint32_t v256, uint32_t max, uint8_t th)
+{
+    uint32_t s = v256 * max / (255 * 16);          /* niveau x16 */
+    return (uint16_t)((s >> 4) + ((s & 15) > th ? 1 : 0));
+}
+
+static void bg_draw_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_current_target(e);
+    int y0 = (int)(intptr_t)lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_draw_buf_t *db = layer->draw_buf;
+    if (!db || layer->color_format != LV_COLOR_FORMAT_RGB565 || db->header.cf != LV_COLOR_FORMAT_RGB565) return;
+    if (lv_obj_get_style_bg_opa(o, 0) < LV_OPA_MAX || lv_obj_get_style_radius(o, 0) > 0 ||
+        lv_obj_get_style_opa_recursive(o, LV_PART_MAIN) < LV_OPA_MAX) return;
+    for (lv_draw_task_t *t = layer->draw_task_head; t; t = t->next)
+        if (t->state != LV_DRAW_TASK_STATE_READY) return;
+    lv_area_t co, a;
+    lv_obj_get_coords(o, &co);
+    if (lv_area_intersect(&a, &layer->_clip_area, &co) && lv_area_intersect(&a, &a, &layer->buf_area)) {
+        lv_color_t t = g_ui_pal.top, b = C_BG;
+        uint32_t dstride = db->header.stride;
+        for (int32_t y = a.y1; y <= a.y2; y++) {
+            int gy = y - co.y1 + y0;
+            uint16_t pat[4];
+            if (gy >= BG_GRAD_H) {
+                pat[0] = pat[1] = pat[2] = pat[3] = lv_color_to_u16(b);
+            } else {
+                uint32_t k = (uint32_t)gy * 256 / BG_GRAD_H;      /* 0 = haut, 256 = bas */
+                uint32_t r = t.red * (256 - k) + b.red * k, g = t.green * (256 - k) + b.green * k,
+                         bl = t.blue * (256 - k) + b.blue * k;
+                const uint8_t *th = BAYER4[(y - co.y1) & 3];
+                for (int i = 0; i < 4; i++)
+                    pat[i] = (uint16_t)(dith_ch(r, 31, th[i]) << 11 | dith_ch(g, 63, th[i]) << 5 | dith_ch(bl, 31, th[i]));
+            }
+            uint16_t *d = (uint16_t *)(db->data + (size_t)(y - layer->buf_area.y1) * dstride) - layer->buf_area.x1;
+            int ph = (int)((a.x1 - co.x1) & 3);
+            for (int32_t x = a.x1; x <= a.x2; x++) { d[x] = pat[ph]; ph = (ph + 1) & 3; }
+        }
+    }
+    lv_event_stop_processing(e);                      /* fond déjà dessiné */
+}
 void ui_bg(lv_obj_t *o, int y, int h)
 {
     int y0 = y + UI_PAD_Y;                       /* depuis le bord de la dalle */
     if (y0 < 0) y0 = 0;
     if (h < 1) h = 1;
+    lv_obj_remove_event_cb(o, bg_draw_cb);
     if (y0 >= BG_GRAD_H || lv_color_eq(g_ui_pal.top, C_BG)) {
-        ui_bg(o, 0, UI_H);
+        lv_obj_set_style_bg_color(o, C_BG, 0);
         lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_NONE, 0);
         return;
     }
+    /* dessin tramé (sans paliers) ; le dégradé LVGL ci-dessous reste en secours */
+    lv_obj_add_event_cb(o, bg_draw_cb, LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS, (void *)(intptr_t)y0);
     lv_obj_set_style_bg_color(o, lv_color_mix(C_BG, g_ui_pal.top, (uint8_t)(y0 * 255 / BG_GRAD_H)), 0);
     lv_obj_set_style_bg_grad_color(o, C_BG, 0);
     lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
