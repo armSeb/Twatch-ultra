@@ -70,18 +70,21 @@ enum { FACE_CLASSIC = 0, FACE_DIGITAL = 1, FACE_PUB = 2 };
 #define PAL_DIGITAL { .bg = LV_COLOR_MAKE(0x00, 0x00, 0x00), .fg = LV_COLOR_MAKE(0xF2, 0xF2, 0xF2), \
                       .dim = LV_COLOR_MAKE(0x8A, 0x8F, 0x98), .off = LV_COLOR_MAKE(0x3A, 0x3D, 0x44), \
                       .card = LV_COLOR_MAKE(0x1A, 0x1D, 0x23), .acc = LV_COLOR_MAKE(0x3B, 0x82, 0xF6), \
-                      .on_acc = LV_COLOR_MAKE(0xF2, 0xF2, 0xF2) }
+                      .on_acc = LV_COLOR_MAKE(0xF2, 0xF2, 0xF2), .acc_hi = LV_COLOR_MAKE(0x60, 0xA5, 0xFA), \
+                      .sel = LV_COLOR_MAKE(0x1E, 0x3A, 0x8A) }
 static const ui_pal_t THEMES[THEME_N] = {
     [THEME_PUB] = { .bg = LV_COLOR_MAKE(0x03, 0x10, 0x0A), .fg = LV_COLOR_MAKE(0xEF, 0xE2, 0xC2),     /* crème */
                     .dim = LV_COLOR_MAKE(0x9A, 0xAE, 0x96), .off = LV_COLOR_MAKE(0x2A, 0x55, 0x3D),
                     .card = LV_COLOR_MAKE(0x12, 0x3E, 0x28),                                         /* vert bouteille */
                     .acc = LV_COLOR_MAKE(0xC9, 0xA2, 0x4A),                                          /* laiton */
-                    .on_acc = LV_COLOR_MAKE(0x08, 0x17, 0x0F) },
+                    .on_acc = LV_COLOR_MAKE(0x08, 0x17, 0x0F), .acc_hi = LV_COLOR_MAKE(0xE6, 0xC4, 0x6E),
+                    .sel = LV_COLOR_MAKE(0x5A, 0x46, 0x14) },
     [THEME_RETRO] = { .bg = LV_COLOR_MAKE(0x0A, 0x08, 0x06), .fg = LV_COLOR_MAKE(0xF4, 0xEC, 0xD6),   /* lume */
                       .dim = LV_COLOR_MAKE(0xA5, 0x96, 0x7A), .off = LV_COLOR_MAKE(0x4E, 0x42, 0x32),
                       .card = LV_COLOR_MAKE(0x2E, 0x26, 0x1C),                                       /* brun chaud */
                       .acc = LV_COLOR_MAKE(0x6F, 0x92, 0xD8),                                        /* acier bleui */
-                      .on_acc = LV_COLOR_MAKE(0x0A, 0x08, 0x06) },
+                      .on_acc = LV_COLOR_MAKE(0x0A, 0x08, 0x06), .acc_hi = LV_COLOR_MAKE(0x9D, 0xB6, 0xEA),
+                      .sel = LV_COLOR_MAKE(0x28, 0x3C, 0x66) },
     [THEME_DIGITAL] = PAL_DIGITAL,
 };
 ui_pal_t g_ui_pal = PAL_DIGITAL;
@@ -3385,7 +3388,7 @@ static void build_media(void)
     lv_obj_set_style_bg_color(mu_vol, C_CARD, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(mu_vol, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(mu_vol, C_ACC, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(mu_vol, lv_color_hex(0x60A5FA), LV_PART_INDICATOR | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(mu_vol, C_ACC_HI, LV_PART_INDICATOR | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(mu_vol, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_style_pad_all(mu_vol, 0, LV_PART_KNOB);
     lv_obj_set_style_shadow_width(mu_vol, 0, LV_PART_KNOB);
@@ -4168,7 +4171,7 @@ static lv_obj_t *q_mk_level(lv_obj_t *s, int k, int lo, int hi, const char *icon
     lv_obj_set_style_bg_color(sl, C_CARD, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(sl, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(sl, C_ACC, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(sl, lv_color_hex(0x60A5FA), LV_PART_INDICATOR | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(sl, C_ACC_HI, LV_PART_INDICATOR | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(sl, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_style_pad_all(sl, 0, LV_PART_KNOB);
     lv_obj_set_style_shadow_width(sl, 0, LV_PART_KNOB);

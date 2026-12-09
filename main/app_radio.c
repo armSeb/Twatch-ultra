@@ -220,7 +220,7 @@ static lv_obj_t *sheet_row(const char *txt, bool cur, lv_event_cb_t cb, intptr_t
 {
     lv_obj_t *b = lv_button_create(v_sheet_list);
     lv_obj_set_size(b, lv_pct(100), S(42));
-    lv_obj_set_style_bg_color(b, cur ? lv_color_hex(0x1E3A5F) : C_CARD, 0);
+    lv_obj_set_style_bg_color(b, cur ? C_SEL : C_CARD, 0);
     lv_obj_set_style_bg_color(b, C_OFF, LV_STATE_PRESSED);
     lv_obj_set_style_radius(b, S(10), 0);
     lv_obj_set_style_shadow_width(b, 0, 0);

@@ -434,7 +434,7 @@ static void kb_draw_cb(lv_event_t *e)
         if (k->type != K_CHAR && k->type != K_T9 && k->type != K_SPACE) bg = lv_color_hex(0x2A2E36);
         if (k->type == K_SHIFT && s_shift == 1) { bg = C_ACC; }
         if (k->type == K_SHIFT && s_shift == 2) { bg = C_FG; fg = C_BG; }
-        if (k->type == K_T9 && k->arg == s_pick_key && s_pick_key >= 0) bg = lv_color_hex(0x1E3A8A);
+        if (k->type == K_T9 && k->arg == s_pick_key && s_pick_key >= 0) bg = C_SEL;
         if (pr) bg = C_OFF;
         lv_draw_rect_dsc_t r;
         lv_draw_rect_dsc_init(&r);

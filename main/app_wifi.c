@@ -328,7 +328,7 @@ static void status_refresh(void)
     char b[32];
     snprintf(b, sizeof b, "%s %d", s_paused ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE, vis);
     set_text(lv_obj_get_child(v_status, 0), b);
-    lv_obj_set_style_bg_color(v_status, s_scanning ? lv_color_hex(0x1E3A8A) : C_CARD, 0);
+    lv_obj_set_style_bg_color(v_status, s_scanning ? C_SEL : C_CARD, 0);
 }
 
 static void row_click_cb(lv_event_t *e);

@@ -14,6 +14,8 @@
  * d'état (C_OK, C_WARN, C_BAD) ne changent pas d'un thème à l'autre. */
 typedef struct {
     lv_color_t bg, fg, dim, off, card, acc, on_acc;   /* on_acc : texte posé sur C_ACC */
+    lv_color_t acc_hi;                                /* accent appuyé (plus clair) */
+    lv_color_t sel;                                   /* fond sombre teinté : choix courant, bulle envoyée */
 } ui_pal_t;
 extern ui_pal_t g_ui_pal;
 enum { THEME_PUB = 0, THEME_RETRO, THEME_DIGITAL, THEME_N };
@@ -24,6 +26,8 @@ enum { THEME_PUB = 0, THEME_RETRO, THEME_DIGITAL, THEME_N };
 #define C_CARD   (g_ui_pal.card)
 #define C_ACC    (g_ui_pal.acc)
 #define C_ON_ACC (g_ui_pal.on_acc)
+#define C_ACC_HI (g_ui_pal.acc_hi)
+#define C_SEL    (g_ui_pal.sel)
 #define C_OK    lv_color_hex(0x22C55E)
 #define C_WARN  lv_color_hex(0xF59E0B)
 #define C_BAD   lv_color_hex(0xEF4444)

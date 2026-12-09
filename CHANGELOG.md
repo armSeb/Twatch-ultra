@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.9.1 — 2026-12-09
+
+- Themes: no more leftover blue. Pressed sliders (control center, now playing), sent MeshCore
+  bubbles and their status line, the current station in Radio and WebRX, the Wi-Fi scan
+  indicator and the selected T9 key now follow the theme.
+
 ## 0.9.0 — 2026-12-09
 
 - Themes: *Pub* (bottle green, brass, cream), *Retro* (warm brown, blued steel, cream) and
