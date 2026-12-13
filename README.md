@@ -229,6 +229,10 @@ This erases everything (including pairings). Later updates go over Wi-Fi.
    `twatch-ultra-app.bin`, *Send*.
 3. The watch checks the image (project name, SHA-256), activates it and restarts.
 
+Or straight from GitHub, over the home Wi-Fi (known networks), with Bluetooth and MeshCore
+running: *Settings › Update › Check GitHub*, then **Install x.y.z** if the latest release is
+newer. The watch downloads the release's `twatch-ultra-app.bin` over HTTPS, with the same checks.
+
 The image is written to the other slot (`ota_0`/`ota_1`, 5 MB each): the running firmware
 stays intact until the end. A new image is "on trial" at first boot: if it crashes within
 30 s, the bootloader goes back to the previous one. *Settings › Update › Go back to x.y.z*

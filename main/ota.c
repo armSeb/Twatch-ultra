@@ -402,6 +402,97 @@ static esp_err_t fail(httpd_req_t *r, fl_ota_t *o, int32_t code, const char *msg
 
 bool ota_web_receiving(void) { return s_web_rx; }
 
+/* En-tête ESP32 + descripteur d'application du premier bloc : bien un
+ * firmware T-Watch Ultra ? NULL si oui (version retenue dans s_new_ver),
+ * sinon la cause. */
+static const char *image_check(const char *buf, size_t n)
+{
+    const size_t off = sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t);
+    const esp_image_header_t *ih = (const esp_image_header_t *)buf;
+    if (n < off + sizeof(esp_app_desc_t) || ih->magic != ESP_IMAGE_HEADER_MAGIC ||
+        ih->chip_id != ESP_CHIP_ID_ESP32S3) {
+        return "not_esp32";
+    }
+    const esp_app_desc_t *d = (const esp_app_desc_t *)(buf + off);
+    if (d->magic_word != ESP_APP_DESC_MAGIC_WORD ||
+        strncmp(d->project_name, esp_app_get_description()->project_name, sizeof(d->project_name))) {
+        return "not_twatch";
+    }
+    memcpy(s_new_ver, d->version, sizeof(s_new_ver) - 1);
+    s_new_ver[sizeof(s_new_ver) - 1] = 0;
+    return NULL;
+}
+
+/* ------------------------------------------------------------------ */
+/* Image téléchargée par la montre (GitHub, ota_gh.c)                   */
+/* ------------------------------------------------------------------ */
+/* Mêmes étapes et mêmes vérifications que la réception par le point
+ * d'accès ou le serveur web, et le même verrou : une seule image à la fois. */
+static fl_ota_t s_img;
+static size_t s_img_done;
+static int s_img_pct;
+
+int ota_img_begin(size_t total)
+{
+    bool busy;
+    portENTER_CRITICAL(&s_rx_mux);
+    busy = s_receiving || s_finishing || s_active;
+    if (!busy) { s_receiving = true; s_rx_abort = false; }
+    portEXIT_CRITICAL(&s_rx_mux);
+    if (busy) return OTA_EV_ERR_BUSY;
+    if (!power_vbus() && power_percent() < MIN_BATT_PCT) { s_receiving = false; return OTA_EV_ERR_BATT; }
+    memset(&s_img, 0, sizeof s_img);
+    if (fl_call(fl_ota_slot, &s_img) != ESP_OK || !s_img.dst) { s_receiving = false; return OTA_EV_ERR_WRITE; }
+    if (total <= sizeof(esp_image_header_t) || total > s_img.dst->size) { s_receiving = false; return OTA_EV_ERR_SIZE; }
+    s_img.size = total;
+    s_img_done = 0;
+    s_img_pct = -1;
+    s_new_ver[0] = 0;
+    ESP_LOGI(TAG, "téléchargement de %u octets vers %s", (unsigned)total, s_img.dst->label);
+    return 0;
+}
+
+int ota_img_write(const void *buf, size_t n)
+{
+    if (!s_receiving || s_img_done + n > s_img.size) return OTA_EV_ERR_SIZE;
+    if (!s_img_done) {
+        if (image_check(buf, n)) return OTA_EV_ERR_IMAGE;
+        if (fl_call(fl_ota_begin, &s_img) != ESP_OK) { s_img.h = 0; return OTA_EV_ERR_WRITE; }
+    }
+    s_img.buf = buf;
+    s_img.len = n;
+    if (fl_call(fl_ota_write, &s_img) != ESP_OK) return OTA_EV_ERR_WRITE;
+    s_img_done += n;
+    int pct = (int)((uint64_t)s_img_done * 100 / s_img.size);
+    if (pct != s_img_pct) { s_img_pct = pct; post_ev(pct); }
+    return 0;
+}
+
+void ota_img_abort(void)
+{
+    if (s_img.h) { fl_call(fl_ota_abort, &s_img); s_img.h = 0; }
+    s_receiving = false;
+}
+
+int ota_img_end(void)
+{
+    if (!s_receiving || s_img_done != s_img.size || !s_img.h) { ota_img_abort(); return OTA_EV_ERR_NET; }
+    portENTER_CRITICAL(&s_rx_mux);
+    s_finishing = true;
+    s_receiving = false;
+    portEXIT_CRITICAL(&s_rx_mux);
+    esp_err_t e = fl_call(fl_ota_end, &s_img);   /* SHA-256 de l'image complète */
+    s_img.h = 0;
+    if (e == ESP_OK) e = fl_call(fl_ota_boot, &s_img);
+    if (e != ESP_OK) {
+        s_finishing = false;
+        return e == ESP_ERR_OTA_VALIDATE_FAILED ? OTA_EV_ERR_IMAGE : OTA_EV_ERR_WRITE;
+    }
+    ESP_LOGI(TAG, "image %s installée sur %s", s_new_ver, s_img.dst->label);
+    s_installed = true;
+    return 0;
+}
+
 void ota_http_abort(void) { s_rx_abort = true; }
 
 /* Réception en flux : 4 Ko à la fois, écrits dans l'emplacement libre.
@@ -443,20 +534,8 @@ esp_err_t ota_http_update(httpd_req_t *r, bool web)
         timeouts = 0;
         s_last_activity_us = esp_timer_get_time();
         if (!checked) {
-            /* en-tête ESP32 + descripteur d'application : bien un firmware T-Watch Ultra ? */
-            const size_t off = sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t);
-            const esp_image_header_t *ih = (const esp_image_header_t *)buf;
-            if ((size_t)n < off + sizeof(esp_app_desc_t) || ih->magic != ESP_IMAGE_HEADER_MAGIC ||
-                ih->chip_id != ESP_CHIP_ID_ESP32S3) {
-                return fail(r, NULL, OTA_EV_ERR_IMAGE, "not_esp32");
-            }
-            const esp_app_desc_t *d = (const esp_app_desc_t *)(buf + off);
-            if (d->magic_word != ESP_APP_DESC_MAGIC_WORD ||
-                strncmp(d->project_name, esp_app_get_description()->project_name, sizeof(d->project_name))) {
-                return fail(r, NULL, OTA_EV_ERR_IMAGE, "not_twatch");
-            }
-            memcpy(s_new_ver, d->version, sizeof(s_new_ver) - 1);
-            s_new_ver[sizeof(s_new_ver) - 1] = 0;
+            const char *why = image_check(buf, (size_t)n);
+            if (why) return fail(r, NULL, OTA_EV_ERR_IMAGE, why);
             /* l'emplacement s'efface par blocs de 64 Ko au fil de la réception
              * (fl_ota_write) */
             o.size = r->content_len;

@@ -236,6 +236,11 @@ Cela efface tout (appairages compris). Les mises à jour suivantes passent par l
    `twatch-ultra-app.bin`, *Envoyer*.
 3. La montre vérifie l'image (nom du projet, SHA-256), l'active et redémarre.
 
+Ou directement depuis GitHub, par le Wi-Fi de la maison (réseaux connus), Bluetooth et MeshCore
+actifs : *Réglages › Mise à jour › Chercher sur GitHub*, puis **Installer la x.y.z** si la
+dernière release est plus récente. La montre télécharge `twatch-ultra-app.bin` de la release en
+HTTPS, avec les mêmes vérifications.
+
 L'image est écrite dans l'autre slot (`ota_0`/`ota_1`, 5 Mo chacun) : le firmware en cours
 reste intact jusqu'au bout. Une nouvelle image est « à l'essai » au premier démarrage : si
 elle plante dans les 30 s, le bootloader revient à la précédente. *Réglages › Mise à jour ›

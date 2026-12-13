@@ -44,8 +44,9 @@ enum {
     WIFI_HOLD_WEBRX = 1u << 1,
     WIFI_HOLD_RADIO = 1u << 2,
     WIFI_HOLD_SCAN  = 1u << 3,       /* radio seule, sans connexion */
+    WIFI_HOLD_OTA   = 1u << 4,       /* mise à jour depuis GitHub */
 };
-#define WIFI_HOLD_CONNECT (WIFI_HOLD_USER | WIFI_HOLD_WEBRX | WIFI_HOLD_RADIO)
+#define WIFI_HOLD_CONNECT (WIFI_HOLD_USER | WIFI_HOLD_WEBRX | WIFI_HOLD_RADIO | WIFI_HOLD_OTA)
 
 /* options de wifi_acquire */
 #define WIFI_ACQ_PAUSE_BLE 0x01      /* peut suspendre le Bluetooth faute de RAM interne */
