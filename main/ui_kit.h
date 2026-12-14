@@ -84,6 +84,8 @@ void      ui_bg(lv_obj_t *obj, int y, int h);
 /* idem pour un objet dessiné hors écran (image figée d'un cadran) qui sera
  * affiché en (ox, oy) : la trame raccorde avec celle de l'écran */
 void      ui_bg_at(lv_obj_t *obj, int y, int h, int ox, int oy);
+/* fond uni hors thème (lampe, jeux plein écran) : retire le dégradé tramé */
+void      ui_bg_solid(lv_obj_t *obj, lv_color_t c);
 /* style « carte » du thème : dégradé vertical et liseré (sur fond C_CARD) */
 void      ui_card(lv_obj_t *obj);
 void      ui_bubble(lv_obj_t *obj);          /* laisse remonter les gestes au parent */

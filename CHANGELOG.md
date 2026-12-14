@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.11.1 — 2026-12-14
+
+- Flashlight: plain white (or red) screen again; since the themes the theme's gradient background
+  was painted over it. Same fix for the flight and demo screens (plain black).
+
 ## 0.11.0 — 2026-12-13
 
 - Update from GitHub: Réglages > Mise à jour > « Chercher sur GitHub » checks the latest release
