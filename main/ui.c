@@ -487,6 +487,13 @@ static void bg_draw_cb(lv_event_t *e)
 }
 void ui_bg(lv_obj_t *o, int y, int h) { ui_bg_at(o, y, h, 0, 0); }
 
+void ui_bg_solid(lv_obj_t *o, lv_color_t c)
+{
+    lv_obj_remove_event_cb(o, bg_draw_cb);       /* sinon le thème repeint son dégradé */
+    lv_obj_set_style_bg_color(o, c, 0);
+    lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_NONE, 0);
+}
+
 void ui_bg_at(lv_obj_t *o, int y, int h, int ox, int oy)
 {
     int y0 = y + UI_PAD_Y;                       /* depuis le bord de la dalle */
