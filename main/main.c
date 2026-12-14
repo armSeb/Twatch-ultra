@@ -33,6 +33,7 @@
 #include "ble.h"
 #include "meshcore/mc_port.h"
 #include "ota.h"
+#include "ota_gh.h"
 #include "crashlog.h"
 #include "sdcard.h"
 #include "sdlog.h"
@@ -241,6 +242,7 @@ static void handle_event(const app_event_t *ev)
         break;
     case EV_OTA:
         if (ev->a == OTA_EV_TIMEOUT) { ota_cancel(); break; }
+        if (ev->a == OTA_EV_GH_END) { ota_gh_end(); ui_on_ota_gh_end(); break; }
         screen_wake();                    /* garder l'écran sur la progression */
         ui_on_ota(ev->a);
         break;

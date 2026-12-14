@@ -16,6 +16,7 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#include <stddef.h>
 #include "esp_http_server.h"
 
 /* codes EV_OTA (champ a) */
@@ -28,6 +29,15 @@
 #define OTA_EV_ERR_SIZE     (-3)  /* trop gros pour l'emplacement */
 #define OTA_EV_ERR_NET      (-4)  /* transfert interrompu */
 #define OTA_EV_TIMEOUT      (-5)  /* 5 min sans envoi : abandon */
+/* mise à jour depuis GitHub (ota_gh.c) */
+#define OTA_EV_GH_NEW       500   /* version plus récente trouvée : ota_gh_latest() */
+#define OTA_EV_GH_UPTODATE  501   /* déjà la dernière version */
+#define OTA_EV_GH_END       502   /* tâche terminée : Wi-Fi rendu (tâche app) */
+#define OTA_EV_GH_DL        503   /* téléchargement lancé */
+#define OTA_EV_ERR_BUSY     (-6)  /* une autre mise à jour est en cours */
+#define OTA_EV_ERR_BATT     (-7)  /* batterie sous 15 % hors USB */
+#define OTA_EV_ERR_WIFI     (-8)  /* pas de Wi-Fi : ota_gh_error() */
+#define OTA_EV_ERR_GH       (-9)  /* GitHub injoignable ou release sans binaire */
 
 void        ota_boot_check(void);          /* au démarrage : état de l'image courante */
 void        ota_tick(void);                /* tâche app, périodique : validation après 30 s */
@@ -59,3 +69,12 @@ bool        ota_web_receiving(void);       /* une image arrive par le serveur we
 /* page « Wi-Fi, WebRX et radios » et son enregistrement (sans redémarrage) */
 esp_err_t   ota_webrx_page(httpd_req_t *r);
 esp_err_t   ota_webrx_save(httpd_req_t *r);
+
+/* ---- image téléchargée par la montre (ota_gh.c) : n'importe quelle tâche,
+ * même à pile en PSRAM (l'écriture passe par la tâche flash interne).
+ * Mêmes vérifications que ci-dessus. Codes : 0 ou OTA_EV_ERR_*. Le premier
+ * bloc écrit doit contenir l'en-tête (au moins 512 octets). */
+int         ota_img_begin(size_t total);   /* verrou, batterie, taille */
+int         ota_img_write(const void *buf, size_t n);   /* poste la progression */
+int         ota_img_end(void);             /* SHA-256 puis activation */
+void        ota_img_abort(void);

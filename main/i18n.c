@@ -240,10 +240,28 @@ static const tr_t EN[] = {
     { "Par Wi-Fi, sans câble", "Over Wi-Fi, no cable" },
 
     /* mise à jour */
-    { "Version installée : %s\n\nLa montre crée un réseau Wi-Fi ; le Bluetooth est coupé "
-      "le temps de la mise à jour.%s",
-      "Installed version: %s\n\nThe watch creates a Wi-Fi network; Bluetooth is off "
-      "during the update.%s" },
+    { "Version installée : %s\n\nGitHub : par le Wi-Fi de la maison, le Bluetooth reste actif.\n\n"
+      "Démarrer : la montre crée son propre réseau Wi-Fi ; le Bluetooth est coupé le temps de la mise à jour.%s",
+      "Installed version: %s\n\nGitHub: over your home Wi-Fi, Bluetooth stays on.\n\n"
+      "Start: the watch creates its own Wi-Fi network; Bluetooth is off during the update.%s" },
+    /* mise à jour depuis GitHub */
+    { "Chercher sur GitHub", "Check GitHub" },
+    { "Installer la %s", "Install %s" },
+    { "Recherche sur GitHub…", "Checking GitHub…" },
+    { "Connexion à GitHub…", "Connecting to GitHub…" },
+    { "Annulation…", "Cancelling…" },
+    { "Version %s disponible", "Version %s available" },
+    { "Déjà à jour", "Up to date" },
+    { "Téléchargement depuis GitHub. MeshCore et le Bluetooth continuent.",
+      "Downloading from GitHub. MeshCore and Bluetooth keep running." },
+    { "Erreur réseau", "Network error" },
+    { "GitHub injoignable", "Cannot reach GitHub" },
+    { "Aucune release lisible", "No readable release" },
+    { "Release sans fichier twatch-ultra-app.bin", "Release has no twatch-ultra-app.bin file" },
+    { "Téléchargement impossible", "Download failed" },
+    { "Une mise à jour est déjà en cours", "An update is already running" },
+    { "Chercher d'abord la mise à jour", "Check for the update first" },
+    { "Wi-Fi indisponible (mémoire ?)", "Wi-Fi unavailable (memory?)" },
     { "\n\nLa dernière mise à jour avait échoué : ancien firmware restauré.",
       "\n\nThe last update failed: previous firmware restored." },
     { "Démarrer", "Start" },

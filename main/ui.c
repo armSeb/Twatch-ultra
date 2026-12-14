@@ -25,6 +25,7 @@
 #include "ancs.h"
 #include "media.h"
 #include "ota.h"
+#include "ota_gh.h"
 #include "boot_app.h"
 #include "app_events.h"
 #include "wclock.h"
@@ -165,7 +166,8 @@ static void menu_mesh_refresh(void);
 static void menu_web_refresh(void);
 static lv_obj_t *m_sd_info, *m_sd_btn, *m_sd_share;
 static lv_timer_t *m_sd_timer;
-static lv_obj_t *o_info, *o_bar, *o_status, *o_btn, *o_pw, *o_prev, *o_prev_modal, *o_title;
+static lv_obj_t *o_info, *o_bar, *o_status, *o_btn, *o_pw, *o_prev, *o_prev_modal, *o_title, *o_gh;
+static bool o_gh_new;            /* GitHub a une version plus récente */
 #define O_APP_NONE (-1)
 #define O_APP_WIFI (-2)          /* réseaux Wi-Fi, ouverts depuis les réglages Wi-Fi */
 static int o_app = O_APP_NONE;   /* ≥ 0 : session « réglages » de cette app (WebRX), sinon mise à jour */
@@ -703,7 +705,8 @@ static void show(scr_id_t id, lv_screen_load_anim_t anim)
     if (id == SCR_SET_WIFI) { menu_wifi_nets(); menu_wifi_refresh(); wifi_refresh(); lv_timer_resume(m_wifi_timer); }
     else if (m_wifi_timer) lv_timer_pause(m_wifi_timer);
     if (id == SCR_SET_MESH) menu_mesh_refresh();
-    if (id == SCR_OTA && s_cur != SCR_OTA && !ota_active() && !ota_web_receiving() && !o_reboot_t) ota_ui_idle();
+    if (id == SCR_OTA && s_cur != SCR_OTA && !ota_active() && !ota_web_receiving() && !ota_gh_busy() && !o_reboot_t)
+        ota_ui_idle();
     if (id == SCR_SET_WEB) menu_web_refresh();
     if (id == SCR_WATCH) { watch_update_time(true); watch_refresh_status(); }
     s_cur = id;
@@ -1561,7 +1564,7 @@ static void menu_wifi_nets(void)
 /* réseaux enregistrés : page web du point d'accès de la montre */
 static void menu_wifi_cfg_cb(lv_event_t *ev)
 {
-    if (ota_active()) return;
+    if (ota_active() || ota_gh_busy()) return;
     o_app = O_APP_WIFI;
     ota_set_page(OTA_PAGE_WEBRX);
     nav_open(SCR_OTA, LV_SCR_LOAD_ANIM_MOVE_LEFT);
@@ -1809,7 +1812,7 @@ static void menu_nav_cb(lv_event_t *ev)
         lv_label_set_text(pa_hint, _("iPhone : Réglages > Bluetooth\n> T-Watch, puis « Jumeler »"));
         ble_pairing_mode();
     }
-    if (id == SCR_OTA && !ota_active() && o_app != O_APP_NONE) {
+    if (id == SCR_OTA && !ota_active() && !ota_gh_busy() && o_app != O_APP_NONE) {
         o_app = O_APP_NONE;                          /* depuis le menu : mise à jour */
         ota_set_page(OTA_PAGE_UPDATE);
         ota_ui_idle();
@@ -2750,6 +2753,57 @@ static void ota_ui_running(void)
     lv_label_set_text(lv_obj_get_child(o_btn, 0), _("Annuler"));
     ui_acc_fill(o_btn, false, C_OFF);
     if (o_prev) lv_obj_add_flag(o_prev, LV_OBJ_FLAG_HIDDEN);
+    if (o_gh) lv_obj_add_flag(o_gh, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* bouton GitHub : chercher, installer la version trouvée, ou annuler */
+static void gh_ui(void)
+{
+    if (!o_gh) return;
+    if (o_app != O_APP_NONE || ota_active()) { lv_obj_add_flag(o_gh, LV_OBJ_FLAG_HIDDEN); return; }
+    lv_obj_remove_flag(o_gh, LV_OBJ_FLAG_HIDDEN);
+    bool busy = ota_gh_busy();
+    char v[48];
+    snprintf(v, sizeof v, _("Installer la %s"), ota_gh_latest());
+    lv_label_set_text(lv_obj_get_child(o_gh, 0), busy ? _("Annuler") :
+                      with_sym(LV_SYMBOL_DOWNLOAD, o_gh_new ? v : _("Chercher sur GitHub")));
+    ui_acc_fill(o_gh, !busy, C_OFF);
+    if (busy) {
+        lv_obj_add_flag(o_btn, LV_OBJ_FLAG_HIDDEN);
+        if (o_prev) lv_obj_add_flag(o_prev, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void gh_status(lv_color_t col, const char *txt)
+{
+    lv_obj_set_style_text_color(o_status, col, 0);
+    lv_label_set_text(o_status, txt);
+}
+
+static void gh_cb(lv_event_t *ev)
+{
+    if (ota_active()) return;
+    if (ota_gh_busy()) {
+        ota_gh_cancel();
+        gh_status(C_DIM, _("Annulation…"));
+        return;
+    }
+    const char *err = o_gh_new ? ota_gh_install() : ota_gh_check();
+    if (err) { gh_status(C_BAD, _(err)); return; }
+    gh_status(C_DIM, o_gh_new ? _("Connexion à GitHub…") : _("Recherche sur GitHub…"));
+    gh_ui();
+}
+
+/* tâche GitHub terminée (Wi-Fi rendu) : écran rendu, résultat gardé */
+void ui_on_ota_gh_end(void)
+{
+    if (!o_gh || ota_installed() || o_reboot_t || ota_active()) return;
+    char keep[128];
+    strlcpy(keep, lv_label_get_text(o_status), sizeof keep);
+    lv_color_t col = lv_obj_get_style_text_color(o_status, LV_PART_MAIN);
+    bool cancelled = !strcmp(keep, _("Annulation…"));
+    ota_ui_idle();
+    if (!cancelled) gh_status(col, keep);
 }
 
 static void ota_ui_idle(void)
@@ -2759,8 +2813,9 @@ static void ota_ui_idle(void)
     ota_title();
     if (o_app != O_APP_NONE) snprintf(b, sizeof(b), "%s", _("La montre crée un réseau Wi-Fi pour saisir les réglages ; "
                                                  "le Bluetooth est coupé pendant ce temps."));
-    else snprintf(b, sizeof(b), _("Version installée : %s\n\nLa montre crée un réseau Wi-Fi ; le Bluetooth est coupé "
-             "le temps de la mise à jour.%s"), esp_app_get_description()->version,
+    else snprintf(b, sizeof(b), _("Version installée : %s\n\nGitHub : par le Wi-Fi de la maison, le Bluetooth reste actif.\n\n"
+             "Démarrer : la montre crée son propre réseau Wi-Fi ; le Bluetooth est coupé le temps de la mise à jour.%s"),
+             esp_app_get_description()->version,
              ota_rolled_back() ? _("\n\nLa dernière mise à jour avait échoué : ancien firmware restauré.") : "");
     char ip[16];
     if (o_app == O_APP_NONE && websrv_running() && wifi_ip(ip)) {
@@ -2785,6 +2840,7 @@ static void ota_ui_idle(void)
     } else if (o_prev) {
         lv_obj_add_flag(o_prev, LV_OBJ_FLAG_HIDDEN);
     }
+    gh_ui();
 }
 
 /* Retour à la version précédente : confirmation, puis vérification de
@@ -2847,6 +2903,7 @@ static lv_obj_t *mk_modal(lv_obj_t *parent, const char *q, const char *sub, cons
 
 static void ota_btn_cb(lv_event_t *ev)
 {
+    if (ota_gh_busy()) return;
     if (ota_active()) {
         if (o_app >= 0) boot_app_set(o_app);   /* l'abandon redémarre : retour dans l'app */
         ota_cancel();
@@ -2867,7 +2924,31 @@ void ui_on_ota(int code)
 {
     if (s_cur != SCR_OTA) show(SCR_OTA, LV_SCR_LOAD_ANIM_NONE);
     if (!o_status) return;
-    if (!ota_active() && code != OTA_EV_SAVED && code != OTA_EV_CLIENT) {
+    if (ota_gh_busy() || code == OTA_EV_GH_NEW || code == OTA_EV_GH_UPTODATE) {
+        /* mise à jour depuis GitHub */
+        char t[96];
+        if (code == OTA_EV_GH_NEW || code == OTA_EV_GH_UPTODATE) {
+            o_gh_new = code == OTA_EV_GH_NEW;
+            if (o_gh_new) snprintf(t, sizeof t, _("Version %s disponible"), ota_gh_latest());
+            else snprintf(t, sizeof t, LV_SYMBOL_OK " %s", _("Déjà à jour"));
+            gh_status(o_gh_new ? C_FG : C_OK, t);
+            gh_ui();
+            return;
+        }
+        if (code == OTA_EV_GH_DL) {
+            lv_label_set_text(o_info, _("Téléchargement depuis GitHub. MeshCore et le Bluetooth continuent."));
+            lv_obj_scroll_to_y(lv_obj_get_parent(o_info), 0, LV_ANIM_OFF);
+            return;
+        }
+        if (code == OTA_EV_ERR_WIFI || code == OTA_EV_ERR_GH) {
+            const char *e = ota_gh_error();
+            gh_status(C_BAD, e[0] ? _(e) : _("Erreur réseau"));
+            return;
+        }
+    }
+    if (code == OTA_EV_ERR_BATT) { gh_status(C_BAD, _("Batterie trop faible (15 % mini) : brancher l'USB")); return; }
+    if (code == OTA_EV_ERR_BUSY) { gh_status(C_BAD, _("Une mise à jour est déjà en cours")); return; }
+    if (!ota_active() && !ota_gh_busy() && code != OTA_EV_SAVED && code != OTA_EV_CLIENT) {
         /* image envoyée par le serveur web (point d'accès coupé) */
         lv_label_set_text(o_info, _("Mise à jour envoyée par le serveur web. MeshCore et le Bluetooth continuent."));
         lv_obj_add_flag(o_btn, LV_OBJ_FLAG_HIDDEN);
@@ -2899,6 +2980,7 @@ void ui_on_ota(int code)
         lv_obj_set_style_text_color(o_status, C_OK, 0);
         lv_label_set_text(o_status, b);
         lv_obj_add_flag(o_btn, LV_OBJ_FLAG_HIDDEN);
+        if (o_gh) lv_obj_add_flag(o_gh, LV_OBJ_FLAG_HIDDEN);
         if (!o_reboot_t) o_reboot_t = lv_timer_create(ota_reboot_cb, 2000, NULL);
     } else {
         const char *m = code == OTA_EV_ERR_IMAGE ? _("Fichier refusé (pas un firmware T-Watch Ultra ?)") :
@@ -2927,6 +3009,8 @@ static void build_ota(void)
     o_status = mk_label(col, &font_text, C_DIM, "");
     lv_label_set_long_mode(o_status, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(o_status, lv_pct(100));
+    o_gh = mk_button(col, "", C_ACC, gh_cb, NULL);
+    lv_obj_set_size(o_gh, lv_pct(100), S(44));
     o_btn = mk_button(col, "", C_ACC, ota_btn_cb, NULL);
     lv_obj_set_size(o_btn, lv_pct(100), S(44));
     /* retour à la version précédente : à part, sous une confirmation */
@@ -4601,7 +4685,7 @@ void app_open_settings_portal(const app_t *a) { app_open_settings_page(a, OTA_PA
 void app_open_settings_page(const app_t *a, int page)
 {
     int idx = app_index(a);
-    if (idx < 0 || ota_active()) return;
+    if (idx < 0 || ota_active() || ota_gh_busy()) return;
     o_app = idx;
     ota_set_page(page);
     /* sans animation : la vue de l'app est libérée tout de suite, sa RAM

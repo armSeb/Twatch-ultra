@@ -2,6 +2,17 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.11.0 — 2026-12-13
+
+- Update from GitHub: Réglages > Mise à jour > « Chercher sur GitHub » checks the latest release
+  over the home Wi-Fi (known networks), compares its tag with the installed version and offers
+  « Installer la X.Y.Z ». `twatch-ultra-app.bin` is downloaded over HTTPS straight into the free
+  OTA slot, with the same checks as the local update (ESP32 header, project name, SHA-256,
+  rollback after a crash in the first 30 s, battery 15 % minimum off USB). Bluetooth and MeshCore
+  keep running. The local update (watch access point, web server) is unchanged.
+- The release workflow already attaches `twatch-ultra-app.bin` (used by the watch) and
+  `twatch-ultra-full.bin` (full image at 0x0 for USB / web flashers) to every `v*` tag.
+
 ## 0.10.4 — 2026-12-09
 
 - Pub watch face: plain bottle-green background again (0.10.3 put the theme gradient under it,
