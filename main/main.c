@@ -38,6 +38,7 @@
 #include "sdcard.h"
 #include "sdlog.h"
 #include "boot_app.h"
+#include "sdr_mode.h"
 #include "app.h"
 #include "ancs.h"
 #include "notif_store.h"
@@ -396,6 +397,7 @@ void app_main(void)
 {
     sdlog_init();                       /* journal copié pour la carte SD, dès le démarrage */
     boot_app_init();
+    sdr_mode_boot();                    /* banc SRAM de la radio : rendu au tas sauf en mode SDR */
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());
@@ -434,7 +436,9 @@ void app_main(void)
     ESP_LOGW(TAG, "DIAGNOSTIC : BLE seul, écran non initialisé");
 #endif
 
-    if (settings_get()->ble_enabled && pmode_ble_allowed()) {
+    if (sdr_mode_active()) {
+        ESP_LOGW(TAG, "mode SDR : BLE non démarré");
+    } else if (settings_get()->ble_enabled && pmode_ble_allowed()) {
         ble_start();
     } else {
         ESP_LOGW(TAG, "mode avion : BLE non démarré");
@@ -443,7 +447,7 @@ void app_main(void)
     gnss_init();                        /* GNSS s'il était allumé */
     mc_alert_init();                    /* avant MeshCore : alertes privé / mention */
     if (settings_get()->meshcore && (pmode_get() != PMODE_NIGHT || settings_get()->night_lora) && mc_start() != ESP_OK) ESP_LOGE(TAG, "MeshCore indisponible");
-    wifi_mgr_init();                    /* Wi-Fi global s'il était allumé (sauf batterie faible) */
+    if (!sdr_mode_active()) wifi_mgr_init();   /* Wi-Fi global s'il était allumé (sauf batterie faible) */
 #endif
     int reopen = boot_app_get();        /* retour dans l'app après ses réglages */
     if (reopen >= 0 && reopen < g_app_count) app_open(g_apps[reopen]);
