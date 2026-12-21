@@ -1,5 +1,6 @@
 /* wifi_mgr.c — voir wifi_mgr.h */
 #include "wifi_mgr.h"
+#include "sdr_mode.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -760,7 +761,7 @@ void wifi_set_pick(uint8_t pick)
 
 esp_err_t wifi_acquire(uint32_t holder, uint32_t flags)
 {
-    if (s_blocked) return ESP_ERR_INVALID_STATE;
+    if (s_blocked || sdr_mode_active()) return ESP_ERR_INVALID_STATE;   /* mode SDR : la radio est à l'app Spectre */
     if (!ensure_base()) return ESP_ERR_NO_MEM;
     if (flags & WIFI_ACQ_PERF) { s_perf_hold |= holder; s_ps_dirty = true; }
     if (s_holders & holder) { kick_task(); return ESP_OK; }
