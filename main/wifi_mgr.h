@@ -45,6 +45,7 @@ enum {
     WIFI_HOLD_RADIO = 1u << 2,
     WIFI_HOLD_SCAN  = 1u << 3,       /* radio seule, sans connexion */
     WIFI_HOLD_OTA   = 1u << 4,       /* mise à jour depuis GitHub */
+    WIFI_HOLD_TALK  = 1u << 5,       /* talkie ESP-NOW : radio seule, allumée tant qu'il la tient */
 };
 #define WIFI_HOLD_CONNECT (WIFI_HOLD_USER | WIFI_HOLD_WEBRX | WIFI_HOLD_RADIO | WIFI_HOLD_OTA)
 

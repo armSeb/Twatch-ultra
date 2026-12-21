@@ -59,7 +59,7 @@ corners)*
   reopens), *Torch*, *Steps*, **Wi-Fi analyzer**, **WebRX** (listen to your OpenWebRX /
   OpenWebRX+ receivers over Wi-Fi on the watch speaker — [guide](docs/en/webrx.md)),
   **Radio** (web radios: MP3, AAC/HE-AAC, playlists, song titles — [guide](docs/en/radio.md)),
-  **Voice** (BOOT button, then an app's name opens it; names taught with your own voice, any language — [guide](docs/en/voice.md)), **Recorder** (records the microphone to the SD card as WAV, even with the screen off, and plays
+  **Voice** (BOOT button, then an app's name opens it; names taught with your own voice, any language — [guide](docs/en/voice.md)), **Talkie** (2.4 GHz walkie-talkie over ESP-NOW, channels 1-13, compatible with atomic14's ESP32 walkie-talkie — [guide](docs/en/talkie.md)), **Recorder** (records the microphone to the SD card as WAV, even with the screen off, and plays
   back — [guide](docs/en/recorder.md)), **Modules** (plays .mod, .xm, .s3m and .it tracker music
   from the SD card with per-channel, spectrum and pattern visuals — [guide](docs/en/modules.md)),
   **Tone** (repeater access tone), **Mouse** (Bluetooth touchpad, clicker and media remote —
@@ -128,7 +128,7 @@ corners)*
 | Button, screen off | short press | Wake up |
 | Button, not on the face | short press | Back to the watch face (in WebRX or Radio while listening: screen off, listening continues) |
 | Button, on the face | short press | Screen off |
-| BOOT button (bottom left) | press | **Voice**: say an app's name to open it ([guide](docs/en/voice.md)) |
+| BOOT button (bottom left) | press | **Voice**: say an app's name to open it ([guide](docs/en/voice.md)); in **Talkie**: hold to talk |
 
 **Do not disturb**: notifications neither vibrate nor wake the screen and wait in the list;
 calls still ring. A moon shows on the watch face.
@@ -258,6 +258,7 @@ More: [building, flashing and tests](docs/en/building.md).
 | Radio (web radios) | [docs/en/radio.md](docs/en/radio.md) | [docs/fr/radio.md](docs/fr/radio.md) |
 | Recorder (voice recorder) | [docs/en/recorder.md](docs/en/recorder.md) | [docs/fr/recorder.md](docs/fr/recorder.md) |
 | Voice (launch an app by name) | [docs/en/voice.md](docs/en/voice.md) | [docs/fr/voice.md](docs/fr/voice.md) |
+| Talkie (2.4 GHz walkie-talkie) | [docs/en/talkie.md](docs/en/talkie.md) | [docs/fr/talkie.md](docs/fr/talkie.md) |
 | Modules (tracker music player) | [docs/en/modules.md](docs/en/modules.md) | [docs/fr/modules.md](docs/fr/modules.md) |
 | Púca (virtual pet) | [docs/en/puca.md](docs/en/puca.md) | [docs/fr/puca.md](docs/fr/puca.md) |
 | Demo "Tír na nÓg" | [docs/en/demo.md](docs/en/demo.md) | [docs/fr/demo.md](docs/fr/demo.md) |
