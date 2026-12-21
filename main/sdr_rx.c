@@ -22,10 +22,12 @@
  */
 #include "sdr_rx.h"
 #include <string.h>
+#include <stdio.h>
 #include <math.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_wifi.h"
+#include "esp_netif.h"
 #include "esp_event.h"
 #include "esp_timer.h"
 #include "esp_log.h"
@@ -47,6 +49,7 @@ extern void rom_pbus_workmode(void);
 extern void rom_pbus_xpd_rx_on(int);
 extern void rom_pbus_xpd_tx_off(void);
 extern void rom_set_rxclk_en(int);
+extern void stop_tx_tone(unsigned);         /* PHY : coupe une éventuelle porteuse de test */
 /* gain forcé de la PHY (absent d'une version de la PHY : AGC seul) */
 extern void rom_rx_gain_force(unsigned manual, unsigned index) __attribute__((weak));
 
@@ -72,6 +75,7 @@ static volatile int s_view = SDR_VIEW_BAND, s_ch = 6, s_gain = 3;
 static volatile bool s_run, s_pause;
 static TaskHandle_t s_task;
 static const char *s_err;
+static char s_detail[64];                /* cause précise, affichée à l'écran */
 static unsigned s_gain_max = 100;
 static float s_rate;
 
@@ -117,15 +121,18 @@ static int s_tuned = -1;
 
 static void tune(int ch, int gain)
 {
-    if (ch != s_tuned) {
+    bool retune = ch != s_tuned;
+    if (retune) {
         esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
         s_tuned = ch;
     }
     /* réception pure : la chaîne d'émission coupée, horloge RX forcée */
+    stop_tx_tone(1);
     rom_pbus_workmode();
     rom_pbus_xpd_tx_off();
     rom_pbus_xpd_rx_on(1);
     rom_set_rxclk_en(1);
+    if (retune) esp_rom_delay_us(1500);          /* boucle de l'oscillateur local */
     apply_gain(gain);                            /* après pbus, qui relâche le gain forcé */
 }
 
@@ -141,13 +148,19 @@ static bool capture(unsigned n)
     int64_t t0 = esp_timer_get_time();
     REG_WRITE(DUMP_CTRL, ctrl | BIT(19));
     REG_WRITE(DUMP_CTRL, ctrl);
-    while (!(REG_READ(DUMP_CTRL) & BIT(18)) && esp_timer_get_time() - t0 < 20000) {}
-    bool done = (REG_READ(DUMP_CTRL) & BIT(18)) != 0;
+    while (!(REG_READ(DUMP_CTRL) & BIT(18)) && esp_timer_get_time() - t0 < 3000) {}
+    uint32_t end = REG_READ(DUMP_CTRL);
+    bool done = (end & BIT(18)) != 0;
+    if (!done) snprintf(s_detail, sizeof s_detail, "capture : pas de fin (ctrl %08x)", (unsigned)end);
     REG_WRITE(DUMP_CTRL, 0);
     REG_WRITE(SRAM_OWNER, owner);
     REG_WRITE(DUMP_LANES, lanes);
     if (!done) return false;
-    for (unsigned j = 0; j < n; j += 512) if (IQ[j] == 0xa5a0055au) return false;
+    for (unsigned j = 0; j < n; j += 512)
+        if (IQ[j] == 0xa5a0055au) {
+            snprintf(s_detail, sizeof s_detail, "capture : tronquée à %u", j);
+            return false;
+        }
     return true;
 }
 
@@ -304,8 +317,9 @@ static void sdr_task(void *arg)
             if (ok) peak = spectrum_of_capture(s_acc, NFFT_ZOOM, s_win_zoom);
         }
         if (!ok) {
-            if (++fails > 20) s_err = "capture";
-            vTaskDelay(pdMS_TO_TICKS(5));
+            /* radio muette : on n'insiste pas, le cœur 0 reste libre */
+            if (++fails > 10) { s_err = s_detail[0] ? s_detail : "capture"; vTaskDelay(pdMS_TO_TICKS(500)); }
+            else vTaskDelay(pdMS_TO_TICKS(20));
             continue;
         }
         fails = 0;
@@ -409,14 +423,25 @@ esp_err_t sdr_rx_start(void)
     s_head = s_tail = 0;
 
     /* la radio Wi-Fi en mode moniteur, rien n'est émis ni enregistré */
-    esp_err_t e = esp_event_loop_create_default();
+    s_detail[0] = 0;
+    esp_err_t e = esp_netif_init();                  /* comme le pilote Wi-Fi normal (wifi_mgr) */
+    if (e != ESP_OK && e != ESP_ERR_INVALID_STATE) ESP_LOGW(TAG, "esp_netif_init : %s", esp_err_to_name(e));
+    e = esp_event_loop_create_default();
     if (e != ESP_OK && e != ESP_ERR_INVALID_STATE) { free_all(); s_err = "evt"; return e; }
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     cfg.nvs_enable = 0;
-    if ((e = esp_wifi_init(&cfg)) != ESP_OK) { free_all(); s_err = "wifi"; return e; }
+    if ((e = esp_wifi_init(&cfg)) != ESP_OK) {
+        snprintf(s_detail, sizeof s_detail, "esp_wifi_init : %s", esp_err_to_name(e));
+        ESP_LOGE(TAG, "%s (interne libre %u)", s_detail, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        free_all(); s_err = s_detail; return e;
+    }
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
     esp_wifi_set_mode(WIFI_MODE_NULL);
-    if ((e = esp_wifi_start()) != ESP_OK) { esp_wifi_deinit(); free_all(); s_err = "wifi"; return e; }
+    if ((e = esp_wifi_start()) != ESP_OK) {
+        snprintf(s_detail, sizeof s_detail, "esp_wifi_start : %s", esp_err_to_name(e));
+        ESP_LOGE(TAG, "%s", s_detail);
+        esp_wifi_deinit(); free_all(); s_err = s_detail; return e;
+    }
     esp_wifi_set_ps(WIFI_PS_NONE);
     esp_wifi_set_promiscuous(true);
     esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
@@ -429,7 +454,7 @@ esp_err_t sdr_rx_start(void)
     power_hold_active(true);                     /* 240 MHz, pas de veille légère */
     s_run = true;
     s_pause = false;
-    if (xTaskCreatePinnedToCore(sdr_task, "sdr", 4096, NULL, 4, &s_task, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(sdr_task, "sdr", 4096, NULL, 1, &s_task, 0) != pdPASS) {
         s_run = false;
         power_hold_active(false);
         esp_wifi_stop(); esp_wifi_deinit();

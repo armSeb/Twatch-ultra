@@ -216,7 +216,7 @@ static void title_refresh(void)
     if (!v_title || !sdr_mode_active()) return;
     char b[64];
     const char *err = sdr_rx_error();
-    if (err) snprintf(b, sizeof b, _("Erreur radio (%s)"), err);
+    if (err) snprintf(b, sizeof b, "%s", _("Erreur radio"));
     else if (m_paused) snprintf(b, sizeof b, "%s", _("En pause"));
     else if (m_view == V_BAND) snprintf(b, sizeof b, "2,4 GHz");
     else if (m_view == V_CHAN) snprintf(b, sizeof b, "%s", _("Canaux"));
@@ -328,9 +328,16 @@ static void tick_cb(lv_timer_t *t)
         lv_obj_invalidate(v_spec);
     }
     title_refresh();
-    if (v_msg) {
-        if (sdr_rx_error() && !strcmp(sdr_rx_error(), "capture")) lv_obj_remove_flag(v_msg, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(v_msg, LV_OBJ_FLAG_HIDDEN);
+    if (v_msg) {                                 /* cause exacte, pour une photo ou un rapport */
+        const char *err = sdr_rx_error();
+        if (err) {
+            char b[128];
+            snprintf(b, sizeof b, "%s\n%s", _("La radio ne répond pas."), err);
+            set_text(v_msg, b);
+            lv_obj_remove_flag(v_msg, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(v_msg, LV_OBJ_FLAG_HIDDEN);
+        }
     }
 }
 
@@ -481,6 +488,7 @@ static void create(lv_obj_t *scr)
 {
     if (!sdr_mode_active()) { create_splash(scr); return; }
     ui_bg_solid(scr, lv_color_hex(0x000000));    /* fond noir : le spectre ressort, AMOLED sobre */
+    lv_obj_set_style_pad_all(scr, 0, 0);         /* coordonnées de l'écran : la mise en page évite les coins */
     palette_init();
 
     lv_obj_t *back = lv_button_create(scr);
@@ -573,7 +581,9 @@ static void create(lv_obj_t *scr)
     lv_obj_set_style_text_align(v_info, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(v_info, LV_ALIGN_TOP_MID, 0, INFO_Y);
 
-    v_msg = ui_label(scr, &font_text, C_FG, _("La radio ne répond pas.\nQuitter puis rouvrir l'app."));
+    v_msg = ui_label(scr, &font_text, C_FG, "");
+    lv_label_set_long_mode(v_msg, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(v_msg, 330);
     lv_obj_set_style_text_align(v_msg, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_bg_color(v_msg, lv_color_hex(0x3F1D1D), 0);
     lv_obj_set_style_bg_opa(v_msg, LV_OPA_COVER, 0);
