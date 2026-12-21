@@ -2,6 +2,26 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.12.2 — 2026-12-21
+
+- SDR: lean Wi-Fi driver in SDR mode (2 static RX buffers, dynamic TX, no AMPDU) and FFT tables in
+  PSRAM: `esp_wifi_init` ran out of internal RAM next to the 64 KB capture bank.
+- Steps: a garbled step-counter reading (4 billion steps) is rejected, a stored daily total over
+  200 000 is reset, and the counter restarts from the sensor's current value after a soft reboot
+  (the BHI260AP keeps counting while the ESP32 restarts). The history chart was only squashed by
+  the bad value.
+
+## 0.12.1 — 2026-12-21
+
+- SDR: layout in screen coordinates (no overflow), a capture that never ends times out after 3 ms
+  without starving core 0 (frozen touch), the exact radio error is shown on screen.
+
+## 0.12.0 — 2026-12-21
+
+- New SDR app: 2.4 GHz spectrum and waterfall from the ESP32-S3 Wi-Fi radio's raw I/Q (band, zoom
+  on a channel, Channels view with the best of 1/6/11). Opening it restarts the watch in SDR mode
+  (no Bluetooth); leaving it restarts in normal mode.
+
 ## 0.11.1 — 2026-12-14
 
 - Flashlight: plain white (or red) screen again; since the themes the theme's gradient background

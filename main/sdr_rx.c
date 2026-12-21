@@ -75,7 +75,7 @@ static volatile int s_view = SDR_VIEW_BAND, s_ch = 6, s_gain = 3;
 static volatile bool s_run, s_pause;
 static TaskHandle_t s_task;
 static const char *s_err;
-static char s_detail[64];                /* cause précise, affichée à l'écran */
+static char s_detail[96];                /* cause précise, affichée à l'écran */
 static unsigned s_gain_max = 100;
 static float s_rate;
 
@@ -397,14 +397,15 @@ esp_err_t sdr_rx_start(void)
     s_err = NULL;
     if (!sdr_mode_active()) { s_err = "mode"; return ESP_ERR_INVALID_STATE; }
 
-    /* tampons de calcul en RAM interne (FFT), le reste où il y a de la place */
+    /* RAM interne comptée (le pilote Wi-Fi en a besoin) : seuls les deux
+     * tampons de la FFT y vont (8 Ko), tables et cumuls en PSRAM (cache) */
     s_re = alloc_f(NFFT_MAX, true);
     s_im = alloc_f(NFFT_MAX, true);
-    s_cos = alloc_f(NFFT_MAX / 2, true);
-    s_sin = alloc_f(NFFT_MAX / 2, true);
-    s_win_band = alloc_f(NFFT_BAND, true);
-    s_win_zoom = alloc_f(NFFT_ZOOM, true);
-    s_acc = alloc_f(NSEG * NFFT_BAND > NFFT_ZOOM ? NSEG * NFFT_BAND : NFFT_ZOOM, true);
+    s_cos = alloc_f(NFFT_MAX / 2, false);
+    s_sin = alloc_f(NFFT_MAX / 2, false);
+    s_win_band = alloc_f(NFFT_BAND, false);
+    s_win_zoom = alloc_f(NFFT_ZOOM, false);
+    s_acc = alloc_f(NSEG * NFFT_BAND > NFFT_ZOOM ? NSEG * NFFT_BAND : NFFT_ZOOM, false);
     s_ring = heap_caps_calloc(RING, sizeof(sdr_row_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!s_re || !s_im || !s_cos || !s_sin || !s_win_band || !s_win_zoom || !s_acc || !s_ring) {
         free_all();
@@ -428,10 +429,26 @@ esp_err_t sdr_rx_start(void)
     if (e != ESP_OK && e != ESP_ERR_INVALID_STATE) ESP_LOGW(TAG, "esp_netif_init : %s", esp_err_to_name(e));
     e = esp_event_loop_create_default();
     if (e != ESP_OK && e != ESP_ERR_INVALID_STATE) { free_all(); s_err = "evt"; return e; }
+    /* radio seule, aucune trame à recevoir ni à envoyer : tampons au
+     * minimum, le banc de 64 Ko pris à la RAM interne ne laisse pas la place
+     * au pilote complet */
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     cfg.nvs_enable = 0;
+    cfg.static_rx_buf_num = 2;
+    cfg.dynamic_rx_buf_num = 4;
+    cfg.tx_buf_type = 1;                             /* dynamiques (PSRAM permise), pas 16 statiques */
+    cfg.dynamic_tx_buf_num = 4;
+    cfg.cache_tx_buf_num = 0;
+    cfg.ampdu_rx_enable = 0;
+    cfg.ampdu_tx_enable = 0;
+    cfg.amsdu_tx_enable = 0;
+    cfg.mgmt_sbuf_num = 6;
+    ESP_LOGI(TAG, "avant pilote : interne libre %u, bloc %u",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     if ((e = esp_wifi_init(&cfg)) != ESP_OK) {
-        snprintf(s_detail, sizeof s_detail, "esp_wifi_init : %s", esp_err_to_name(e));
+        snprintf(s_detail, sizeof s_detail, "esp_wifi_init : %s (RAM interne %u Ko)", esp_err_to_name(e),
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
         ESP_LOGE(TAG, "%s (interne libre %u)", s_detail, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
         free_all(); s_err = s_detail; return e;
     }
