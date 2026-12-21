@@ -822,6 +822,14 @@ static const tr_t EN[] = {
       "Automatic night starts when the watch lies flat for 10 minutes with the screen off. It ends at the end time, or when you wake the screen with the watch on your wrist. Never while the MeshCore app is connected." },
     { "Batterie faible : mode Économie", "Low battery: Saver mode" },
     { "Bonjour : mode nuit terminé", "Good morning: night mode ended" },
+    { "Canal %u", "Channel %u" },
+    { "Canal du Wi-Fi connecté", "Channel of the connected Wi-Fi" },
+    { "Écoute", "Listening" },
+    { "Réception", "Receiving" },
+    { "Émission", "Transmitting" },
+    { "Parler", "Talk" },
+    { "Wi-Fi indisponible", "Wi-Fi unavailable" },
+    { "Occupé, réessayer", "Busy, try again" },
 };
 
 static int s_lang = LANG_FR;

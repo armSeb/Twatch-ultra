@@ -24,6 +24,7 @@ extern const app_t app_map;
 extern const app_t app_rec;
 extern const app_t app_mod;
 extern const app_t app_voice;
+extern const app_t app_talkie;
 
 const app_t *const g_apps[] = {
     &app_mesh,
@@ -34,6 +35,7 @@ const app_t *const g_apps[] = {
     &app_rec,
     &app_mod,
     &app_voice,
+    &app_talkie,
     &app_steps,
     &app_puca,
     &app_demo,

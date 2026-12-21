@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "app.h"
+#include "talkie.h"
 #include "ui_kit.h"
 #include "i18n.h"
 #include "power.h"
@@ -430,6 +431,7 @@ static void on_hide(void)
 static bool on_event(int code)
 {
     if (code != EV_BOOT) return false;
+    if (talkie_boot_ptt()) return false;            /* talkie ouvert : BOOT = parler */
     voice_button_rearm();
     if (v_scr && s_shown) {
         if (s_view != V_MAIN) show_view(V_MAIN);
