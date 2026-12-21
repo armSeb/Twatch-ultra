@@ -15,6 +15,7 @@ extern const app_t app_demo;
 extern const app_t app_flight;
 extern const app_t app_mouse;
 extern const app_t app_wifi;
+extern const app_t app_sdr;
 extern const app_t app_webrx;
 extern const app_t app_tone;
 extern const app_t app_radio;
@@ -43,6 +44,7 @@ const app_t *const g_apps[] = {
     &app_lamp,
     &app_mouse,
     &app_wifi,
+    &app_sdr,
     &app_radio,
     &app_webrx,
     &app_tone,

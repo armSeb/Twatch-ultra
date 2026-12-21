@@ -50,6 +50,7 @@ static uint32_t s_saved = UINT32_MAX;  /* total du jour à la dernière sauvegar
 static int64_t  s_save_us;
 static uint32_t s_cache; static int64_t s_cache_us = -1;
 static uint32_t s_sensor;              /* dernière valeur du compteur du capteur */
+static bool s_zero_pending;            /* zéro posé au prochain relevé du capteur */
 static uint32_t s_sensor_zero;         /* valeur du compteur au dernier « zéro » logiciel */
 
 /* accéléromètre brut (apps) */
@@ -97,6 +98,10 @@ static void load(void)
     if (nvs_open("motion", NVS_READONLY, &h) != ESP_OK) return;
     nvs_get_u32(h, "day", &s_day);
     nvs_get_u32(h, "today", &s_base);
+    if (s_base > 200000u) {                 /* total abîmé (relevé illisible enregistré) */
+        ESP_LOGW(TAG, "total du jour incohérent (%lu), remis à zéro", (unsigned long)s_base);
+        s_base = 0;
+    }
     size_t n = sizeof s_hist;
     nvs_get_blob(h, "hist", s_hist, &n);
     nvs_close(h);
@@ -118,7 +123,12 @@ static uint32_t sensor_steps(void)
     return s_sensor >= s_sensor_zero ? s_sensor - s_sensor_zero : 0;
 }
 
-static void sensor_zero(void) { fifo_poll(); s_sensor_zero = s_sensor; }
+static void sensor_zero(void)
+{
+    fifo_poll();
+    s_sensor_zero = s_sensor;
+    s_zero_pending = s_sensor == 0;          /* aucun relevé encore (démarrage) */
+}
 
 static void save(void)
 {
@@ -177,9 +187,29 @@ static void IRAM_ATTR bhi_isr(void *arg)
     if (hp) portYIELD_FROM_ISR();
 }
 
+#define STEP_JUMP_MAX 20000u            /* entre deux lectures : au-delà, trame illisible */
+
 static void on_steps(const struct bhy2_fifo_parse_data_info *info, void *ref)
 {
-    if (info->data_size >= 5) s_sensor = BHY2_LE2U32(info->data_ptr);
+    if (info->data_size < 5) return;
+    uint32_t v = BHY2_LE2U32(info->data_ptr);
+    if (s_zero_pending) {
+        /* premier relevé depuis le zéro : le compteur du capteur a pu courir
+         * pendant un redémarrage de l'ESP (le BHI260AP, lui, n'est pas remis
+         * à zéro) ; on part de sa valeur actuelle */
+        s_sensor = s_sensor_zero = v;
+        s_zero_pending = false;
+        return;
+    }
+    if (v < s_sensor) {                      /* capteur redémarré : on enchaîne */
+        s_base += s_sensor - s_sensor_zero;
+        s_sensor_zero = 0;
+    } else if (v - s_sensor > STEP_JUMP_MAX) {
+        ESP_LOGW(TAG, "compteur de pas incohérent (%lu -> %lu), ignoré",
+                 (unsigned long)s_sensor, (unsigned long)v);
+        return;
+    }
+    s_sensor = v;
 }
 
 static void on_gesture(const struct bhy2_fifo_parse_data_info *info, void *ref)
