@@ -5,10 +5,14 @@ static const char *TN[3]={"pub","retro","digital"};
 static char nm[64];
 static const char *N(int t,const char*s){ snprintf(nm,sizeof nm,"%s-%s",TN[t],s); return nm; }
 static void go(scr_id_t id){ nav_open(id, LV_SCR_LOAD_ANIM_NONE); sim_run(400); }
+static void nav_back_sim(void){ s_app_cur->on_back(); }
+#include "script_puca.c"
 static void set_theme(int t){ settings_t*st=settings_get(); st->theme=t; st->watchface=THEME_FACE[t]; theme_activate(); rebuild_async(NULL); sim_run(300); }
 void sim_script(void){
     settings_t*st=settings_get(); st->mesh_alert=1; st->lang=0;
     ui_init(); sim_run(300);
+    set_theme(2); puca_script();
+    if(getenv("ONLY")) return;
     for(int t=0;t<3;t++){
         set_theme(t);
         go(SCR_WATCH); sim_run(1500); sim_shot(N(t,"watch"));

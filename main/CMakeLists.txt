@@ -13,6 +13,7 @@ idf_component_register(
     SRCS ${app_sources} ${font_sources} ${mc_sources} ${mc_c}
     INCLUDE_DIRS "." "meshcore"
     EMBED_TXTFILES "web/index.html"
+    EMBED_FILES "../assets/puca.pak"     # Púca : maillages, décors, icônes (tools/puca3d)
 )
 
 # Avertissements stricts sur notre code (pas sur les polices générées)

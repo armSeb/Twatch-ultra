@@ -65,7 +65,7 @@ corners)*
   **Tone** (repeater access tone), **Mouse** (Bluetooth touchpad, clicker and media remote —
   [guide](docs/en/mouse.md)). An open app stays put: the screen turns off on it and wakes
   back to it. A small app framework lets you add one in a single file.
-- **Púca**, a pixel-art virtual pet from Irish folklore — [guide](docs/en/puca.md).
+- **Púca**, a 3D virtual pet from Irish folklore, with a running game, quests and a wardrobe — [guide](docs/en/puca.md).
 - **Demo "Tír na nÓg"**, a 2-minute demoscene-style intro computed on the watch —
   [guide](docs/en/demo.md).
 - **Soar**, a full-screen flying game over an invented Irish landscape: tilt your wrist to fly

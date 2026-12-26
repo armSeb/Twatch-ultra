@@ -2,6 +2,7 @@
 #include "app.h"
 #include "fonts/fonts.h"
 #include "ui_kit.h"
+uint32_t esp_random(void){ return (uint32_t)rand() ^ (uint32_t)rand() << 16; }
 int nvs_open(const char*a,int m,uint32_t*h){return -1;}
 int nvs_close(){return 0;} int nvs_commit(){return 0;}
 int nvs_get_blob(){return -1;} int nvs_get_i16(){return -1;} int nvs_get_u8(){return -1;} int nvs_get_u16(){return -1;} int nvs_get_u32(){return -1;} int nvs_get_i32(){return -1;} int nvs_get_str(){return -1;}
@@ -54,7 +55,7 @@ void sd_get_info(sd_info_t *o){ memset(o,0,sizeof*o); o->state=sim_sd_state; o->
 /* mise à jour : point d'accès simulé, activé par le script */
 const app_t app_sdr = { .name="SDR", .icon=SYM_WIFI, .color=0x22C55E };
 bool sim_ota;
-const esp_app_desc_t *esp_app_get_description(void){ static esp_app_desc_t d; strcpy(d.version, "0.12.3"); return &d; }
+const esp_app_desc_t *esp_app_get_description(void){ static esp_app_desc_t d; strcpy(d.version, "0.14.2"); return &d; }
 bool ota_active(void){ return sim_ota; }
 const char *ota_start(void){ sim_ota = true; return NULL; }
 const char *ota_ssid(void){ return "twatch-ultra-OTA"; }
