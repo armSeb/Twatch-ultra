@@ -23,6 +23,13 @@ void sim_script(void){
         go(SCR_SET_SD); sim_shot(N(t,"sd"));
         ui_sd_event(SD_EV_FAILED); sim_run(400); sim_shot(N(t,"sdrepair"));
         go(SCR_WATCH);
+        /* mise à jour : au repos, puis point d'accès ouvert depuis le bas de la page */
+        go(SCR_OTA); sim_shot(N(t,"ota"));
+        { extern bool sim_ota; lv_obj_scroll_to_y(lv_obj_get_parent(o_info), 400, LV_ANIM_OFF);
+          sim_shot(N(t,"ota-bas")); lv_obj_send_event(o_btn, LV_EVENT_CLICKED, NULL); sim_run(300); sim_shot(N(t,"ota-ap"));
+          ui_on_ota(42); sim_run(100); sim_shot(N(t,"ota-recv"));
+          sim_ota = false; ota_ui_idle(); ui_on_ota(OTA_EV_GH_NEW); sim_run(100); sim_shot(N(t,"ota-gh")); o_gh_new = false; }
+        go(SCR_WATCH);
         go(SCR_QUICK); sim_shot(N(t,"quick"));
         lv_obj_remove_flag(q_esheet, LV_OBJ_FLAG_HIDDEN); lv_obj_move_foreground(q_esheet); q_esheet_refresh(); sim_run(300); sim_shot(N(t,"quick-mode"));
         q_sheet_close(); go(SCR_WATCH);
@@ -47,6 +54,9 @@ void sim_script(void){
     go(SCR_WATCH);
     /* anglais */
     st->lang=1; i18n_set(1); rebuild_async(NULL); sim_run(300);
+    go(SCR_OTA); sim_shot("en-ota");
+    { extern bool sim_ota; lv_obj_send_event(o_btn, LV_EVENT_CLICKED, NULL); sim_run(300); sim_shot("en-ota-ap"); sim_ota = false; }
+    go(SCR_WATCH);
     go(SCR_QUICK); sim_shot("en-quick");
     lv_obj_remove_flag(q_esheet, LV_OBJ_FLAG_HIDDEN); lv_obj_move_foreground(q_esheet); q_esheet_refresh(); sim_run(300); sim_shot("en-quick-mode");
     q_sheet_close(); go(SCR_WATCH);

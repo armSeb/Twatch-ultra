@@ -166,7 +166,7 @@ static void menu_mesh_refresh(void);
 static void menu_web_refresh(void);
 static lv_obj_t *m_sd_info, *m_sd_btn, *m_sd_share;
 static lv_timer_t *m_sd_timer;
-static lv_obj_t *o_info, *o_bar, *o_status, *o_btn, *o_pw, *o_prev, *o_prev_modal, *o_title, *o_gh;
+static lv_obj_t *o_info, *o_bar, *o_status, *o_btn, *o_pw, *o_prev, *o_prev_modal, *o_title, *o_gh, *o_help;
 static bool o_gh_new;            /* GitHub a une version plus récente */
 #define O_APP_NONE (-1)
 #define O_APP_WIFI (-2)          /* réseaux Wi-Fi, ouverts depuis les réglages Wi-Fi */
@@ -2737,6 +2737,17 @@ static void ota_title(void)
                                   o_app == O_APP_WIFI ? _("Réseaux Wi-Fi") : _("Wi-Fi et radios"));
 }
 
+/* texte du haut (NULL : masqué) ; l'écran revient en haut, où tout s'affiche */
+static void ota_info(lv_color_t col, const char *txt)
+{
+    if (txt) {
+        lv_label_set_text(o_info, txt);
+        lv_obj_set_style_text_color(o_info, col, 0);
+    }
+    lv_obj_update_flag(o_info, LV_OBJ_FLAG_HIDDEN, !txt);
+    lv_obj_scroll_to_y(lv_obj_get_parent(o_info), 0, LV_ANIM_OFF);
+}
+
 static void ota_ui_running(void)
 {
     ota_title();
@@ -2750,12 +2761,12 @@ static void ota_ui_running(void)
     }
     g[o] = 0;
     char b[96];
-    snprintf(b, sizeof(b), _("Wi-Fi « %s », mot de passe :"), ota_ssid());
-    lv_label_set_text(o_info, b);
-    lv_obj_set_style_text_color(o_info, C_DIM, 0);
+    snprintf(b, sizeof(b), _("Wi-Fi « %s »\nMot de passe :"), ota_ssid());
+    ota_info(C_FG, b);
+    lv_obj_add_flag(o_help, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(o_pw, g);
     lv_obj_remove_flag(o_pw, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_text_color(o_status, C_DIM, 0);
+    lv_obj_set_style_text_color(o_status, C_FG, 0);
     lv_label_set_text(o_status, _("Puis ouvrir\nhttp://192.168.4.1"));
     lv_label_set_text(lv_obj_get_child(o_btn, 0), _("Annuler"));
     ui_acc_fill(o_btn, false, C_OFF);
@@ -2773,10 +2784,11 @@ static void gh_ui(void)
     char v[48];
     snprintf(v, sizeof v, _("Installer la %s"), ota_gh_latest());
     lv_label_set_text(lv_obj_get_child(o_gh, 0), busy ? _("Annuler") :
-                      with_sym(LV_SYMBOL_DOWNLOAD, o_gh_new ? v : _("Chercher sur GitHub")));
+                      with_sym(LV_SYMBOL_DOWN, o_gh_new ? v : _("Chercher sur GitHub")));
     ui_acc_fill(o_gh, !busy, C_OFF);
     if (busy) {
         lv_obj_add_flag(o_btn, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(o_help, LV_OBJ_FLAG_HIDDEN);
         if (o_prev) lv_obj_add_flag(o_prev, LV_OBJ_FLAG_HIDDEN);
     }
 }
@@ -2790,6 +2802,7 @@ static void gh_status(lv_color_t col, const char *txt)
 static void gh_cb(lv_event_t *ev)
 {
     if (ota_active()) return;
+    lv_obj_scroll_to_y(lv_obj_get_parent(o_status), 0, LV_ANIM_OFF);   /* l'état est en haut */
     if (ota_gh_busy()) {
         ota_gh_cancel();
         gh_status(C_DIM, _("Annulation…"));
@@ -2818,25 +2831,34 @@ static void ota_ui_idle(void)
     if (!o_info) return;
     char b[320];
     ota_title();
-    if (o_app != O_APP_NONE) snprintf(b, sizeof(b), "%s", _("La montre crée un réseau Wi-Fi pour saisir les réglages ; "
-                                                 "le Bluetooth est coupé pendant ce temps."));
-    else snprintf(b, sizeof(b), _("Version installée : %s\n\nGitHub : par le Wi-Fi de la maison, le Bluetooth reste actif.\n\n"
-             "Démarrer : la montre crée son propre réseau Wi-Fi ; le Bluetooth est coupé le temps de la mise à jour.%s"),
-             esp_app_get_description()->version,
-             ota_rolled_back() ? _("\n\nLa dernière mise à jour avait échoué : ancien firmware restauré.") : "");
-    char ip[16];
-    if (o_app == O_APP_NONE && websrv_running() && wifi_ip(ip)) {
-        size_t n = strlen(b);
-        snprintf(b + n, sizeof(b) - n, _("\n\nSans couper le Bluetooth : serveur web, http://%s/"), ip);
+    bool upd = o_app == O_APP_NONE;
+    lv_obj_update_flag(o_help, LV_OBJ_FLAG_HIDDEN, !upd);
+    if (upd) {
+        /* version et boutons d'abord, explications dessous */
+        ota_info(C_FG, NULL);
+        snprintf(b, sizeof(b), _("Version installée : %s%s"), esp_app_get_description()->version,
+                 ota_rolled_back() ? _("\nLa dernière mise à jour avait échoué : ancien firmware restauré.") : "");
+        lv_obj_set_style_text_color(o_status, C_FG, 0);
+        lv_label_set_text(o_status, b);
+        strlcpy(b, _("GitHub : par le Wi-Fi de la maison, le Bluetooth reste actif.\n\n"
+                     "Mise à jour locale : la montre crée son propre réseau Wi-Fi ; le Bluetooth est coupé pendant ce temps."),
+                sizeof(b));
+        char ip[16];
+        if (websrv_running() && wifi_ip(ip)) {
+            size_t n = strlen(b);
+            snprintf(b + n, sizeof(b) - n, _("\n\nSans couper le Bluetooth : serveur web, http://%s/"), ip);
+        }
+        lv_label_set_text(o_help, b);
+    } else {
+        ota_info(C_FG, _("La montre crée un réseau Wi-Fi pour saisir les réglages ; "
+                         "le Bluetooth est coupé pendant ce temps."));
+        lv_label_set_text(o_status, "");
     }
-    lv_label_set_text(o_info, b);
     lv_obj_remove_flag(o_btn, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_text_color(o_info, C_FG, 0);
-    lv_obj_scroll_to_y(lv_obj_get_parent(o_info), 0, LV_ANIM_OFF);
     if (o_pw) lv_obj_add_flag(o_pw, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(o_status, "");
     lv_obj_add_flag(o_bar, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(lv_obj_get_child(o_btn, 0), with_sym(LV_SYMBOL_REFRESH, _("Démarrer")));
+    lv_label_set_text(lv_obj_get_child(o_btn, 0), upd ? with_sym(LV_SYMBOL_WIFI, _("Mise à jour locale")) :
+                      with_sym(LV_SYMBOL_REFRESH, _("Démarrer")));
     ui_acc_fill(o_btn, true, C_OFF);
     const char *pv = o_app != O_APP_NONE ? NULL : ota_other_version();
     if (o_prev && pv) {
@@ -2857,6 +2879,7 @@ static void prev_confirm_cb(lv_event_t *ev)
     bool ok = (uintptr_t)lv_event_get_user_data(ev) != 0;
     lv_obj_add_flag(o_prev_modal, LV_OBJ_FLAG_HIDDEN);
     if (!ok) return;
+    lv_obj_scroll_to_y(lv_obj_get_parent(o_status), 0, LV_ANIM_OFF);
     lv_label_set_text(o_status, _("Vérification de l'image…"));
     lv_obj_set_style_text_color(o_status, C_DIM, 0);
     lv_refr_now(NULL);
@@ -2916,6 +2939,7 @@ static void ota_btn_cb(lv_event_t *ev)
         ota_cancel();
         return;
     }
+    lv_obj_scroll_to_y(lv_obj_get_parent(o_status), 0, LV_ANIM_OFF);   /* l'état est en haut */
     lv_label_set_text(o_status, _("Démarrage du Wi-Fi…"));
     lv_refr_now(NULL);
     const char *err = ota_start();
@@ -2943,8 +2967,7 @@ void ui_on_ota(int code)
             return;
         }
         if (code == OTA_EV_GH_DL) {
-            lv_label_set_text(o_info, _("Téléchargement depuis GitHub. MeshCore et le Bluetooth continuent."));
-            lv_obj_scroll_to_y(lv_obj_get_parent(o_info), 0, LV_ANIM_OFF);
+            ota_info(C_FG, _("Téléchargement depuis GitHub. MeshCore et le Bluetooth continuent."));
             return;
         }
         if (code == OTA_EV_ERR_WIFI || code == OTA_EV_ERR_GH) {
@@ -2957,7 +2980,8 @@ void ui_on_ota(int code)
     if (code == OTA_EV_ERR_BUSY) { gh_status(C_BAD, _("Une mise à jour est déjà en cours")); return; }
     if (!ota_active() && !ota_gh_busy() && code != OTA_EV_SAVED && code != OTA_EV_CLIENT) {
         /* image envoyée par le serveur web (point d'accès coupé) */
-        lv_label_set_text(o_info, _("Mise à jour envoyée par le serveur web. MeshCore et le Bluetooth continuent."));
+        ota_info(C_FG, _("Mise à jour envoyée par le serveur web. MeshCore et le Bluetooth continuent."));
+        lv_obj_add_flag(o_help, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(o_btn, LV_OBJ_FLAG_HIDDEN);
         if (o_prev) lv_obj_add_flag(o_prev, LV_OBJ_FLAG_HIDDEN);
     }
@@ -3026,6 +3050,9 @@ static void build_ota(void)
     o_prev = mk_button(col, "", C_CARD, prev_cb, NULL);
     lv_obj_set_size(o_prev, lv_pct(100), S(44));
     lv_obj_add_flag(o_prev, LV_OBJ_FLAG_HIDDEN);
+    o_help = mk_label(col, &font_text, C_FG, "");       /* explications, sous les boutons */
+    lv_label_set_long_mode(o_help, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(o_help, lv_pct(100));
     o_prev_modal = mk_modal(s_scr[SCR_OTA], _("Revenir à la version précédente ?"),
                             _("La montre redémarre dessus. Réglages et appairage sont conservés."),
                             _("Revenir"), C_WARN, prev_confirm_cb);
@@ -4795,7 +4822,7 @@ static void release_menu(void)
     m_sw_mtcp = m_mtcp_info = NULL;
     m_sw_web = m_sw_websd = m_web_info = m_web_pw = m_web_modal = NULL;
     m_bm_pmode = m_pm_info = m_sw_nauto = m_bm_nfrom = m_bm_nto = m_sw_nlora = m_sw_eauto = NULL;
-    o_info = o_bar = o_status = o_btn = o_pw = o_prev = o_prev_modal = o_title = NULL;
+    o_info = o_bar = o_status = o_btn = o_pw = o_prev = o_prev_modal = o_title = o_gh = o_help = NULL;
     memset(m_sum, 0, sizeof(m_sum));
 }
 

@@ -223,11 +223,13 @@ This erases everything (including pairings). Later updates go over Wi-Fi.
 
 ### 3. Update over Wi-Fi (no cable)
 
-1. Watch: *Settings › Update › Start*. Bluetooth turns off; the watch creates the Wi-Fi
-   network **twatch-ultra-OTA** and shows its password.
+1. Watch: *Settings › Update › Local update*. Bluetooth turns off; the watch creates the Wi-Fi
+   network **twatch-ultra-OTA** and shows its password and the address to open.
 2. iPhone or computer: join that network, open **http://192.168.4.1**, choose
    `twatch-ultra-app.bin`, *Send*.
 3. The watch checks the image (project name, SHA-256), activates it and restarts.
+
+![Settings › Update](docs/img/update-en.png)
 
 Or straight from GitHub, over the home Wi-Fi (known networks), with Bluetooth and MeshCore
 running: *Settings › Update › Check GitHub*, then **Install x.y.z** if the latest release is

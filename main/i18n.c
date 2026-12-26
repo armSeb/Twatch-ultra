@@ -249,10 +249,12 @@ static const tr_t EN[] = {
     { "Par Wi-Fi, sans câble", "Over Wi-Fi, no cable" },
 
     /* mise à jour */
-    { "Version installée : %s\n\nGitHub : par le Wi-Fi de la maison, le Bluetooth reste actif.\n\n"
-      "Démarrer : la montre crée son propre réseau Wi-Fi ; le Bluetooth est coupé le temps de la mise à jour.%s",
-      "Installed version: %s\n\nGitHub: over your home Wi-Fi, Bluetooth stays on.\n\n"
-      "Start: the watch creates its own Wi-Fi network; Bluetooth is off during the update.%s" },
+    { "Version installée : %s%s", "Installed version: %s%s" },
+    { "GitHub : par le Wi-Fi de la maison, le Bluetooth reste actif.\n\n"
+      "Mise à jour locale : la montre crée son propre réseau Wi-Fi ; le Bluetooth est coupé pendant ce temps.",
+      "GitHub: over your home Wi-Fi, Bluetooth stays on.\n\n"
+      "Local update: the watch creates its own Wi-Fi network; Bluetooth is off meanwhile." },
+    { "Mise à jour locale", "Local update" },
     /* mise à jour depuis GitHub */
     { "Chercher sur GitHub", "Check GitHub" },
     { "Installer la %s", "Install %s" },
@@ -271,8 +273,8 @@ static const tr_t EN[] = {
     { "Une mise à jour est déjà en cours", "An update is already running" },
     { "Chercher d'abord la mise à jour", "Check for the update first" },
     { "Wi-Fi indisponible (mémoire ?)", "Wi-Fi unavailable (memory?)" },
-    { "\n\nLa dernière mise à jour avait échoué : ancien firmware restauré.",
-      "\n\nThe last update failed: previous firmware restored." },
+    { "\nLa dernière mise à jour avait échoué : ancien firmware restauré.",
+      "\nThe last update failed: previous firmware restored." },
     { "Démarrer", "Start" },
     { "Démarrage du Wi-Fi…", "Starting Wi-Fi…" },
     { "Réception… %d %%", "Receiving… %d %%" },
@@ -288,7 +290,7 @@ static const tr_t EN[] = {
     { "Erreur Wi-Fi (mémoire ?)", "Wi-Fi error (memory?)" },
     { "Le point d'accès n'a pas démarré", "The access point did not start" },
     { "Le serveur web n'a pas démarré", "The web server did not start" },
-    { "Wi-Fi « %s », mot de passe :", "Wi-Fi \"%s\", password:" },
+    { "Wi-Fi « %s »\nMot de passe :", "Wi-Fi \"%s\"\nPassword:" },
     { "Puis ouvrir\nhttp://192.168.4.1", "Then open\nhttp://192.168.4.1" },
 
     /* énergie */
