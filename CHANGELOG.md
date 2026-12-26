@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.12.3 — 2026-12-26
+
+- Update screen without scrolling: installed version and buttons at the top, explanations below.
+  Starting the local update (now « Mise à jour locale », was « Démarrer ») shows the network name,
+  password, address and Cancel together, and the page returns to the top by itself.
+- GitHub button: the icon missing from the watch's font (empty box) is replaced.
+- Update screen: two pointers were not cleared when the settings screens are freed.
+
 ## 0.12.2 — 2026-12-21
 
 - SDR: lean Wi-Fi driver in SDR mode (2 static RX buffers, dynamic TX, no AMPDU) and FFT tables in

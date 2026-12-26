@@ -54,6 +54,8 @@ $C themes-apps.png pub-launcher retro-menu digital-launcher
 $C screens.png digital-list digital-detail digital-menu
 $C control-fr.png digital-quick digital-quick-mode
 $C control-en.png en-quick en-quick-mode
+$C update-fr.png digital-ota digital-ota-ap
+$C update-en.png en-ota en-ota-ap
 $C power-modes.png digital-pmode
 $C meshcore-alert.png digital-alert digital-mesh-conv digital-mesh-sheet
 $C sd-repair.png digital-sd digital-sdrepair
