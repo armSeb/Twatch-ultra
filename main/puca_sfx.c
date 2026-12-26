@@ -50,36 +50,65 @@ static const note_t S_WRONG[]  = { { A4, 140 }, { 0, 0 } };
 static const note_t S_CLOVER[] = { { E6, 50 }, { G6, 50 }, { C6, 50 }, { G6, 120 }, { 0, 0 } };
 static const note_t S_LIGHT[]  = { { G5, 40 }, { C5, 60 }, { 0, 0 } };
 
+static const note_t S_LEVEL[]  = { { C5, 70 }, { E5, 70 }, { G5, 70 }, { C6, 70 }, { G5, 70 }, { C6, 70 }, { E6, 220 }, { 0, 0 } };
+static const note_t S_TREAS[]  = { { E5, 60 }, { A5, 60 }, { B5, 60 }, { E6, 100 }, { 0, 30 }, { B5, 60 }, { E6, 260 }, { 0, 0 } };
+static const note_t S_PURR[]   = { { 110, 60 }, { 131, 60 }, { 110, 60 }, { 131, 70 }, { 0, 0 } };
+static const note_t S_STEP[]   = { { E5, 14 }, { 0, 0 } };
+static const note_t S_JUMP[]   = { { C5, 22 }, { E5, 22 }, { A5, 28 }, { 0, 0 } };
+static const note_t S_BOUNCE[] = { { G4, 25 }, { C5, 25 }, { G5, 25 }, { D6, 45 }, { 0, 0 } };
+static const note_t S_CRASH[]  = { { E4, 50 }, { C4, 60 }, { 165, 90 }, { 110, 160 }, { 0, 0 } };
+static const note_t S_GHOST[]  = { { A4, 45 }, { E5, 45 }, { A5, 45 }, { E6, 45 }, { A5, 45 }, { E6, 130 }, { 0, 0 } };
+static const note_t S_W0[] = { { C6, 28 }, { 0, 0 } }, S_W1[] = { { D6, 28 }, { 0, 0 } }, S_W2[] = { { E6, 28 }, { 0, 0 } },
+                    S_W3[] = { { G6, 28 }, { 0, 0 } }, S_W4[] = { { 1760, 28 }, { 0, 0 } }, S_W5[] = { { 2093, 34 }, { 0, 0 } };
+
 static const note_t *const TUNES[] = {
     [SFX_TAP] = S_TAP, [SFX_HATCH] = S_HATCH, [SFX_EAT] = S_EAT, [SFX_TREAT] = S_TREAT,
     [SFX_HAPPY] = S_HAPPY, [SFX_REFUSE] = S_REFUSE, [SFX_CLEAN] = S_CLEAN, [SFX_HEAL] = S_HEAL,
     [SFX_EVOLVE] = S_EVOLVE, [SFX_WIN] = S_WIN, [SFX_LOSE] = S_LOSE, [SFX_RIGHT] = S_RIGHT,
     [SFX_WRONG] = S_WRONG, [SFX_CLOVER] = S_CLOVER, [SFX_LIGHT] = S_LIGHT,
+    [SFX_LEVEL] = S_LEVEL, [SFX_TREASURE] = S_TREAS, [SFX_PURR] = S_PURR,
+    [SFX_STEP] = S_STEP, [SFX_JUMP] = S_JUMP, [SFX_BOUNCE] = S_BOUNCE, [SFX_CRASH] = S_CRASH, [SFX_GHOST] = S_GHOST,
+    [SFX_WISP0] = S_W0, [SFX_WISP0 + 1] = S_W1, [SFX_WISP0 + 2] = S_W2, [SFX_WISP0 + 3] = S_W3, [SFX_WISP0 + 4] = S_W4, [SFX_WISP5] = S_W5,
 };
 
-static volatile bool s_busy;
+static volatile bool s_busy, s_sess;
+static const note_t *volatile s_req;       /* air demandé pendant une session */
+static volatile bool s_big;                /* air en cours important : les petits bruits attendent */
+
+/* joue un air ; en session, un nouvel air coupe le précédent */
+static void play(const note_t *n)
+{
+    int16_t buf[CHUNK];
+    uint32_t ph = 0;
+    for (; n->ms; n++) {
+        int len = RATE * n->ms / 1000;
+        uint32_t step = n->hz ? (uint32_t)(((uint64_t)n->hz << 32) / RATE) : 0;
+        for (int i = 0; i < len; i += CHUNK) {
+            if (s_req) return;
+            int k = len - i < CHUNK ? len - i : CHUNK;
+            for (int j = 0; j < k; j++) {
+                int pos = i + j, env = AMP;
+                if (pos < 48) env = AMP * pos / 48;                       /* attaque 3 ms */
+                else if (len - pos < 160) env = AMP * (len - pos) / 160;  /* relâche 10 ms */
+                buf[j] = step ? (int16_t)((ph & 0x80000000u) ? env : -env) : 0;
+                ph += step;
+            }
+            sound_stream_write(buf, k, 4096);
+        }
+    }
+}
 
 static void sfx_task(void *arg)
 {
     const note_t *n = arg;
-    int16_t buf[CHUNK];
     if (sound_stream_open(RATE) == ESP_OK) {
-        uint32_t ph = 0;
-        for (; n->ms; n++) {
-            int len = RATE * n->ms / 1000;
-            uint32_t step = n->hz ? (uint32_t)(((uint64_t)n->hz << 32) / RATE) : 0;
-            for (int i = 0; i < len; i += CHUNK) {
-                int k = len - i < CHUNK ? len - i : CHUNK;
-                for (int j = 0; j < k; j++) {
-                    int pos = i + j, env = AMP;
-                    if (pos < 48) env = AMP * pos / 48;                       /* attaque 3 ms */
-                    else if (len - pos < 160) env = AMP * (len - pos) / 160;  /* relâche 10 ms */
-                    buf[j] = step ? (int16_t)((ph & 0x80000000u) ? env : -env) : 0;
-                    ph += step;
-                }
-                sound_stream_write(buf, k, 4096);
-            }
-        }
+        do {
+            if (n) play(n);
+            else sound_stream_write(NULL, CHUNK, 0);
+            n = s_req;
+            s_req = NULL;
+            if (!n) s_big = false;
+        } while (n || s_sess);
         sound_stream_write(NULL, CHUNK * 4, 0);                               /* vide le DMA */
         sound_stream_close();
     }
@@ -87,9 +116,29 @@ static void sfx_task(void *arg)
     task_psram_exit();
 }
 
+static void start(const note_t *n)
+{
+    s_busy = true;
+    if (task_psram(sfx_task, "pucasfx", 3072, (void *)n, 4, NULL, 1) != pdPASS) s_busy = false;
+}
+
 void puca_sfx(puca_sfx_t s)
 {
-    if (s_busy || s < 0 || s >= SFX_COUNT || !TUNES[s] || sound_muted()) return;
-    s_busy = true;
-    if (task_psram(sfx_task, "pucasfx", 3072, (void *)TUNES[s], 4, NULL, 1) != pdPASS) s_busy = false;
+    if (s < 0 || s >= SFX_COUNT || !TUNES[s] || sound_muted()) return;
+    if (s_busy) {
+        if (!s_sess) return;
+        bool small = s == SFX_STEP || s == SFX_JUMP || (s >= SFX_WISP0 && s <= SFX_WISP5);
+        if (small && s_big) return;
+        s_big = !small;
+        s_req = TUNES[s];
+        return;
+    }
+    s_req = NULL;
+    start(TUNES[s]);
+}
+
+void puca_sfx_session(bool on)
+{
+    s_sess = on && !sound_muted();
+    if (s_sess && !s_busy) { s_req = NULL; start(NULL); }
 }

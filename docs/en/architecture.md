@@ -99,20 +99,18 @@ driver), native `esp_lcd`, ESP-IDF 5 `i2c_master` on a single I2C bus.
   (19.5 dBm otherwise). Failures retry after 5, 10, 20, 30 then 60 s; a dropped stream
   resumes after 2 s. Tested on the host with the real decoders and a fake HTTP server
   (redirect, `.pls`, ICY titles).
-- **Púca** (`app_puca.c` view, `puca_model.c` life, `puca_gfx.c` art, `puca_sfx.c` sounds;
-  user guide: [puca.md](puca.md)): virtual pet. The model has no task and no timer: on each
-  display it is advanced in 5-minute steps from the last visit (up to 7 days; tested on the
-  host), state saved as one 76-byte NVS blob. Steps of the day turn into shamrocks. The view is
-  a tiny sprite engine: an 80×50 buffer of palette indices redrawn at 12.5 frames/s while the
-  screen is on (sky keyframes placed around the day's real sunrise and sunset — `puca_sun()`,
-  computed for central France with the local offset, so winter evenings get dark early — stars, moon or sun, drifting clouds, hills,
-  droppings, the pet, particles), then scaled ×4 into a 320×240 RGB565 canvas in PSRAM (10 extra rows of sky on top).
-  Expressions are composed: bodies have no face, shared 3×3 eye and mouth glyphs are placed at
-  per-body anchors, so every form gets open/blink/happy/sleep/sad/sick faces. Night with the
-  light off dims every palette entry except the "glowing" ones (eyes, moon, stars). All sprites
-  live as text grids in `tools/puca_art.py`, which generates `puca_gfx.c/.h` and a preview
-  sheet. Sound effects are short square-wave tunes played by a one-shot task through the I2S
-  stream.
+- **Púca** (`app_puca.c` view, `puca_model.c` life, `puca_run.c` running game, `puca_sfx.c`
+  sounds; user guide: [puca.md](puca.md)): 3D virtual pet. The model has no task and no timer: on
+  each display it is advanced in 5-minute steps from the last visit (up to 7 days; tested on the
+  host), state saved as one 128-byte NVS blob (older 76 and 80-byte ones are upgraded).
+  `puca3d.c` is a software 3D engine: skeleton with two bones per vertex, 206×16-pixel tiles with
+  a depth buffer in internal RAM, shared between both cores (task `p3`, alive only while the app
+  is visible), matcap lighting, fur drawn as stacked shells whose number adapts to the frame time.
+  `puca_actor.c` animates the pet, `puca_scene.c` blends the day and night scenes along the real
+  sunrise and sunset (`puca_sun()`, central France) and adds sun, moon phase, stars and clouds.
+  The running game computes 205×251 pixels, doubled straight into LVGL's DMA strip. Models,
+  scenes and icons come from `tools/puca3d/` (Python and Blender), packed into `assets/puca.pak`
+  (≈ 470 KB, embedded in the firmware, unpacked to PSRAM on open, freed on close).
 - **Mouse** (`app_mouse.c`, `ble_hid.c`, guide: [mouse.md](mouse.md)): HID over GATT.
   `ble_set_hid_mode()` then `ble_start()` restart NimBLE with another identity (static address
   derived differently from the MAC, name, appearance 0x03C2), the HID services (mouse report 1,

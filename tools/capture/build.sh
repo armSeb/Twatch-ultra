@@ -27,10 +27,12 @@ done
 CC="gcc -std=gnu17 -O0 -g -c -w -DSIM=1 -DMAX_CONTACTS=500 -DMAX_GROUP_CHANNELS=40 -DOFFLINE_QUEUE_SIZE=256 $CFL -include $WORK/stub/esp_stub.h -I$WORK/stub -I$L/.. -I$M -I$M/meshcore"
 SRC="face_bake.c face_classic.c face_pub.c i18n.c pmode.c mc_alert.c apps.c settings.c notif_store.c emoji.c wclock.c
      meshcore/mc_text.c meshcore/mc_region.c app_chrono.c app_timer.c app_lamp.c app_steps.c app_gps.c app_voice.c
-     app_rec.c app_mod.c app_map.c app_puca.c app_demo.c app_flight.c app_mouse.c app_radio.c app_webrx.c"
+     app_rec.c app_mod.c app_map.c puca_model.c puca_sfx.c puca3d.c puca_actor.c puca_pack.c puca_scene.c app_demo.c app_flight.c app_mouse.c app_radio.c app_webrx.c"
 for f in $SRC $(cd "$M" && ls fonts/*.c); do echo "$M/$f $WORK/o/$(echo $f | tr / _).o"; done | xargs -P"$(nproc)" -n2 sh -c "$CC \$0 -o \$1"
 $CC -I"$HERE" "$HERE/compose_w.c" -o "$WORK/o/compose.o"
 $CC -I"$HERE" "$HERE/app_mesh_w.c" -o "$WORK/o/app_mesh.o"
+$CC -I"$HERE" "$HERE/app_puca_w.c" -o "$WORK/o/app_puca.o"
+$CC -I"$HERE" "$HERE/puca_run_w.c" -o "$WORK/o/puca_run.o"
 printf '#include "sim_main.c"\n#include "script.c"\n' > "$WORK/sim_all.c"
 $CC -I"$HERE" "$WORK/sim_all.c" -o "$WORK/sim_all.o"
 $CC "$HERE/stubs_extra.c" -o "$WORK/stubs_extra.o"
@@ -45,9 +47,15 @@ for i in 1 2 3 4; do
     done >> "$WORK/stubs_auto.c"
 done
 [ -x "$WORK/sim" ] || { cat "$WORK/link.txt"; exit 1; }
-EMOJI_BIN=$REPO/assets/emoji.bin "$WORK/sim"
+# ONLY=puca : seulement les écrans du Púca
+EMOJI_BIN=$REPO/assets/emoji.bin PUCA_PAK=$REPO/assets/puca.pak "$WORK/sim"
 cd "$REPO/docs/img"
 C="python3 -I $HERE/compose.py"
+$C puca.png puca-caresse puca-cheval puca-bouc
+$C puca-course.png puca-course0-1 puca-spectre2 puca-chute
+$C puca-soins.png puca-oeuf puca-repas puca-malade
+$C puca-garderobe.png puca-pelage puca-decor puca-quetes
+[ -z "$ONLY" ] || exit 0
 $C faces.png pub-watch retro-watch digital-watch
 $C themes.png pub-disp retro-disp digital-disp
 $C themes-apps.png pub-launcher retro-menu digital-launcher

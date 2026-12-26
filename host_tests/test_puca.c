@@ -1,6 +1,7 @@
 /* Tests PC de la vie du Púca (puca_model.c) */
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include "puca_model.h"
 
 #define H 3600
@@ -58,8 +59,8 @@ int main(void)
     puca_update(&p, at(1, 12) + 300, TZ, 3100, 1);
     assert(p.clovers == c0 + 3);
     puca_update(&p, at(2, 12), TZ, 400, 2);            /* nouveau jour : compteur reparti */
-    assert(p.clovers == c0 + 3 && p.steps_seen == 400);
-    assert(puca_treat(&p, at(2, 12), TZ) == PR_OK && p.clovers == c0 + 2);
+    assert(p.clovers == c0 + 3 + p.gift && p.gift && p.steps_seen == 400);
+    assert(puca_treat(&p, at(2, 12), TZ) == PR_OK && p.clovers == c0 + 2 + p.gift);
 
     /* soigné régulièrement : jeune à 24 h, adulte à 72 h, forme selon les soins */
     for (int d = 2; d <= 4; d++) for (int h = 8; h <= 20; h += 3) care(&p, at(d, h));
@@ -119,6 +120,53 @@ int main(void)
     puca_sun(171, 120, &sr, &st);
     printf("21/06 : lever %.2f h, coucher %.2f h\n", sr, st);
     assert(sr > 5.7f && sr < 6.2f && st > 21.6f && st < 22.1f);
+    /* progression : reprise d'un état v2, niveaux, quêtes, garde-robe, course */
+    puca_t v = { 0 };
+    puca_new(&v);
+    for (int i = 0; i < PUCA_HATCH_TAPS; i++) puca_egg_tap(&v, at(0, 9));
+    memset(&v.xp, 0xA5, sizeof v - PUCA_V2_SIZE);          /* v2 : la suite n'existe pas */
+    memset(&v.xp, 0, sizeof v - PUCA_V2_SIZE);
+    v.ver = 2; v.clovers = 4;
+    puca_upgrade(&v);
+    assert(v.ver == PUCA_VER && v.level == 1 && puca_owned(&v, PK_COAT, 0) && !puca_owned(&v, PK_COAT, 1));
+    v.events = 0;
+    puca_update(&v, at(0, 10), TZ, 0, 100);
+    assert((v.events & PE_GIFT) && v.streak == 1 && v.gift == 3 && v.clovers == 7);
+    assert(v.q_type[0] != v.q_type[1] && v.q_type[1] != v.q_type[2] && v.q_type[0] != v.q_type[2] && !puca_quest_ready(&v));
+    puca_update(&v, at(0, 11), TZ, 0, 100);
+    assert(v.clovers == 7 && v.find && (v.events & PE_FIND));   /* un seul cadeau par jour, une trouvaille */
+    int cl;
+    int tr = puca_find_open(&v, at(0, 11), &cl);
+    assert((tr >= 0) != (cl > 0) && !v.find);
+    assert(puca_wear(&v, PK_COAT, 5) == PR_LOCKED);
+    v.clovers = 0;
+    assert(puca_wear(&v, PK_COAT, 1) == PR_NO_CLOVER);
+    v.clovers = 15;
+    assert(puca_wear(&v, PK_COAT, 1) == PR_OK && v.clovers == 0 && v.use[PK_COAT] == 1);
+    assert(puca_wear(&v, PK_COAT, 0) == PR_OK && puca_wear(&v, PK_COAT, 1) == PR_OK && v.clovers == 0);
+    assert(puca_wear(&v, PK_FORM, PF_GOAT) == PR_LOCKED);  /* pas encore adulte */
+    for (int i = 0; i < PUCA_QUESTS; i++) { assert(puca_quest_claim(&v, i) == -1 && !puca_quest_claimed(&v, i)); v.q_prog[i] = (uint16_t)puca_quest_goal(v.q_type[i]); }
+    uint16_t t0 = v.treasures;
+    assert(puca_quest_ready(&v) && puca_quest_claim(&v, 0) == -1 && puca_quest_claim(&v, 1) == -1);
+    assert(puca_quest_claim(&v, 2) >= 0 && v.treasures != t0 && !puca_quest_ready(&v) && puca_quest_claim(&v, 2) == -1);
+    bool rec;
+    v.run_clovers = 0; v.energy = PUCA_MAX;
+    assert(puca_run_done(&v, 500, 45, 1, &rec) == 2 && rec && v.best == 500);
+    assert(puca_run_done(&v, 400, 2000, 0, &rec) == 13 && !rec && puca_run_done(&v, 400, 2000, 0, &rec) == 0);
+    puca_update(&v, at(1, 10), TZ, 0, 101);
+    assert(v.streak == 2 && v.run_clovers == 0);
+    puca_update(&v, at(1, 11), TZ, 0, 105);
+    assert(v.streak == 1);
+    v.stage = PS_ADULT; v.form = PF_HORSE; v.level = 9;
+    assert(puca_wear(&v, PK_FORM, PF_GOAT) == PR_OK && puca_form(&v) == PF_GOAT && puca_wear(&v, PK_FORM, PF_HORSE) == PR_OK && puca_form(&v) == PF_HORSE);
+    v.treasures = (1 << PUCA_TREASURES) - 1;               /* collection complète : des trèfles */
+    for (int i = 0; i < 50; i++) { v.find = 1; assert(puca_find_open(&v, at(2, 9), &cl) == -1 && cl > 0); }
+    puca_xp(&v, 60000);
+    assert(v.level <= 99 && v.xp < puca_xp_need(v.level));
+    uint16_t lv = v.level;
+    puca_new(&v);                                          /* nouvel œuf : la progression reste */
+    assert(v.stage == PS_EGG && v.level == lv && puca_owned(&v, PK_COAT, 1) && v.treasures);
+
     printf("Púca : OK (taille de l'état %u o)\n", (unsigned)sizeof(puca_t));
     return 0;
 }

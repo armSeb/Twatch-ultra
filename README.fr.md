@@ -69,7 +69,7 @@ arrondis de la dalle)*
   tactile, télécommande de présentation et multimédia en Bluetooth —
   [guide](docs/fr/mouse.md)). Une app ouverte reste en place : l'écran s'éteint dessus et s'y
   rallume. Un petit cadre permet d'en ajouter une en un seul fichier.
-- **Púca**, animal virtuel en pixel art tiré du folklore irlandais —
+- **Púca**, animal virtuel en 3D tiré du folklore irlandais, avec course, quêtes et garde-robe —
   [guide](docs/fr/puca.md).
 - **Démo « Tír na nÓg »**, une intro façon démoscène de 2 minutes calculée sur la montre —
   [guide](docs/fr/demo.md).
