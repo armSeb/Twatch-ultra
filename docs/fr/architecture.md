@@ -107,22 +107,20 @@ sur un seul bus I2C.
   puissance d'émission Wi-Fi descend à 11 dBm (19,5 dBm sinon). Les échecs sont réessayés après
   5, 10, 20, 30 puis 60 s ; un flux coupé reprend après 2 s. Testé sur PC avec les vrais
   décodeurs et un faux serveur HTTP (redirection, `.pls`, titres ICY).
-- **Púca** (vue `app_puca.c`, vie `puca_model.c`, dessins `puca_gfx.c`, sons `puca_sfx.c` ;
-  guide : [puca.md](puca.md)) : animal virtuel. Le modèle n'a ni tâche ni minuteur : à chaque
-  affichage il avance par pas de 5 minutes depuis la dernière visite (7 jours au plus ; testé
-  sur PC), état gardé en un blob NVS de 76 octets. Les pas du jour deviennent des trèfles. La
-  vue est un petit moteur de sprites : un tampon de 80×50 indices de palette redessiné à
-  12,5 images/s écran allumé (ciel par images clés placées autour des vrais lever et coucher
-  du soleil du jour — `puca_sun()`, calculés pour le centre de la France avec le décalage local,
-  la nuit tombe donc tôt l'hiver — étoiles, lune ou soleil,
-  nuages, collines, crottes, l'animal, particules), puis agrandi ×4 dans un canevas RGB565 de
-  320×240 en PSRAM (10 lignes de ciel en plus en haut). Les expressions sont composées : les corps n'ont pas de visage, des glyphes
-  d'yeux et de bouche 3×3 communs sont posés aux ancres de chaque corps, d'où les visages
-  ouvert / clignement / content / endormi / triste / malade pour toutes les formes. La nuit,
-  lumière éteinte, toute la palette s'assombrit sauf les couleurs « lumineuses » (yeux, lune,
-  étoiles). Tous les sprites sont des grilles de texte dans `tools/puca_art.py`, qui génère
-  `puca_gfx.c/.h` et une planche d'aperçu. Les effets sonores sont de courts airs en onde
-  carrée joués par une tâche éphémère sur le flux I2S.
+- **Púca** (vue `app_puca.c`, vie `puca_model.c`, course `puca_run.c`, sons `puca_sfx.c` ;
+  guide : [puca.md](puca.md)) : animal virtuel en 3D. Le modèle n'a ni tâche ni minuteur : à
+  chaque affichage il avance par pas de 5 minutes depuis la dernière visite (7 jours au plus ;
+  testé sur PC), état gardé en un blob NVS de 128 octets (les anciens de 76 et 80 octets sont
+  repris). `puca3d.c` est un moteur 3D logiciel : squelette et peau à deux os par sommet, tuiles
+  de 206×16 pixels en RAM interne avec tampon de profondeur, partagées entre les deux cœurs
+  (tâche `p3`, présente seulement app visible), éclairage par matcap, pelage en couches
+  superposées dont le nombre s'adapte au temps de calcul. `puca_actor.c` anime l'animal,
+  `puca_scene.c` mélange les décors de jour et de nuit selon le vrai lever et coucher du soleil
+  (`puca_sun()`, centre de la France) et y pose soleil, phase de lune, étoiles et nuages. La
+  course calcule 205×251 pixels, doublés directement dans la bande DMA de LVGL. Modèles, décors
+  et icônes viennent de `tools/puca3d/` (Python et Blender), réunis dans `assets/puca.pak`
+  (≈ 470 Ko, embarqué dans le firmware, décompressé en PSRAM à l'ouverture, rendu à la
+  fermeture).
 - **Souris** (`app_mouse.c`, `ble_hid.c`, guide : [mouse.md](mouse.md)) : HID over GATT.
   `ble_set_hid_mode()` puis `ble_start()` redémarrent NimBLE avec une autre identité (adresse
   statique dérivée autrement de la MAC, nom, apparence 0x03C2), les services HID (rapports

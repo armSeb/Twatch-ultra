@@ -2,6 +2,7 @@
 #include "app.h"
 #include "fonts/fonts.h"
 #include "ui_kit.h"
+uint32_t esp_random(void){ return (uint32_t)rand() ^ (uint32_t)rand() << 16; }
 int nvs_open(const char*a,int m,uint32_t*h){return -1;}
 int nvs_close(){return 0;} int nvs_commit(){return 0;}
 int nvs_get_blob(){return -1;} int nvs_get_i16(){return -1;} int nvs_get_u8(){return -1;} int nvs_get_u16(){return -1;} int nvs_get_u32(){return -1;} int nvs_get_i32(){return -1;} int nvs_get_str(){return -1;}
