@@ -2,6 +2,25 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.14.1 — 2026-12-26
+
+- Púca sounds redone: harp, glass, wood, breath and water sounds made by `tools/puca3d/sounds.py`,
+  tuned to one scale; wisps climb ten notes. Effects now overlap instead of cutting each other.
+- Sound lag fixed: 16 ms audio buffer instead of 90 ms, amplifier kept ready while the app is
+  visible, and the audio task runs ahead of the 3D rendering. Timer and find-my-watch beeps are
+  mixed in, and another app's stream takes the speaker over cleanly.
+
+## 0.14.0 — 2026-12-26
+
+- Púca redone in real-time 3D: a furry animal sculpted for the watch (hare, horse, goat, baby,
+  young), moorland, forest and cliff by day and night with the real sun, moon phase and clouds.
+- New running game (three lanes, jumps, wisps, spirit mode, records), daily quests, twelve
+  treasures, daily gift, levels, wardrobe (coats, accessories, scenes, forms). The existing pet
+  keeps its age, gauges and shamrocks.
+- `CONFIG_LV_USE_TJPGD` enabled (JPEG scenes); all models and pictures in `assets/puca.pak`.
+
+(0.13.0 is the Talkie app, on its own branch.)
+
 ## 0.12.2 — 2026-12-21
 
 - SDR: lean Wi-Fi driver in SDR mode (2 static RX buffers, dynamic TX, no AMPDU) and FFT tables in

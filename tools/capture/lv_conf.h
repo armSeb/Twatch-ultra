@@ -22,5 +22,6 @@
 #define LV_FONT_DEFAULT &lv_font_montserrat_24
 #define LV_LABEL_TEXT_SELECTION 1
 #define LV_USE_SYSMON 0
+#define LV_USE_TJPGD 1
 #define LV_BUILD_EXAMPLES 0
 #endif

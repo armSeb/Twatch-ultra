@@ -75,11 +75,12 @@ static void amp_on(void)
     vTaskDelay(pdMS_TO_TICKS(20));               /* démarrage de l'ampli */
 }
 
-static esp_err_t i2s_open(int rate, i2s_chan_handle_t *out)
+static esp_err_t i2s_open(int rate, bool low, i2s_chan_handle_t *out)
 {
     i2s_chan_handle_t tx = NULL;
     i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);   /* I2S0 : micro PDM (recorder.c) */
     cc.auto_clear = true;                        /* tampon vide : silence, pas de bouclage */
+    if (low) { cc.dma_desc_num = 4; cc.dma_frame_num = 96; }     /* 6 × 240 par défaut */
     i2s_std_config_t sc = {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(rate),
         /* stéréo explicite : le MAX98357A mixe (G+D)/2 selon son câblage
@@ -120,7 +121,7 @@ static void sound_task(void *arg)
     beeps_t r = s_req;
     i2s_chan_handle_t tx = NULL;
     amp_on();
-    esp_err_t e = i2s_open(RATE, &tx);
+    esp_err_t e = i2s_open(RATE, false, &tx);
     s_last_err = e;
     if (e == ESP_OK) {
         for (int i = 0; i < r.n; i++) {
@@ -139,6 +140,22 @@ static void sound_task(void *arg)
 /* Flux continu (WebRX)                                                 */
 /* ------------------------------------------------------------------ */
 static i2s_chan_handle_t s_stream;
+static volatile bool s_low, s_want;      /* flux d'effets ouvert ; un vrai flux attend la place */
+
+/* bips mélangés au flux d'effets (écrits par la tâche du flux seule) */
+static volatile bool s_mix_req;
+static struct { beeps_t b; int rate, pos, end; float ph; } s_mix;
+
+static int32_t mix_beep(void)
+{
+    if (s_mix.pos >= s_mix.end) return 0;
+    int on = s_mix.rate * s_mix.b.on_ms / 1000, per = on + s_mix.rate * s_mix.b.off_ms / 1000, t = s_mix.pos++ % per;
+    if (t >= on) return 0;
+    int ramp = s_mix.rate / 200, k = t < ramp ? t : on - t < ramp ? on - t : ramp;
+    s_mix.ph += 2 * (float)M_PI * s_mix.b.freq / s_mix.rate;
+    if (s_mix.ph > 2 * (float)M_PI) s_mix.ph -= 2 * (float)M_PI;
+    return (int32_t)((float)AMPL * s_master / 4096 * k / ramp * sinf(s_mix.ph));
+}
 
 /* Protection du haut-parleur : le petit HP ne rend rien sous ~300 Hz, mais
  * le grave et l'infra-grave lui font faire de grandes excursions qui
@@ -168,14 +185,21 @@ static inline float hp_run(spk_bq_t *q, float v)      /* forme directe II transp
     return y;
 }
 
-static esp_err_t stream_open(int rate, bool fixed)
+static esp_err_t stream_open(int rate, bool fixed, bool low)
 {
+    if (low && s_busy) return ESP_ERR_INVALID_STATE;
+    if (s_low) {                                 /* les effets cèdent la place */
+        s_want = true;
+        for (int i = 0; s_low && i < 50; i++) vTaskDelay(pdMS_TO_TICKS(10));
+        s_want = false;
+        if (s_low) return ESP_ERR_INVALID_STATE;
+    }
     if (s_stream) return ESP_OK;
     for (int i = 0; s_busy && i < 100; i++) vTaskDelay(pdMS_TO_TICKS(20));   /* bip en cours */
     if (s_busy) return ESP_ERR_INVALID_STATE;
     s_busy = true;
     amp_on();
-    esp_err_t e = i2s_open(rate, &s_stream);
+    esp_err_t e = i2s_open(rate, low, &s_stream);
     s_last_err = e;
     if (e != ESP_OK) {
         ESP_LOGW(TAG, "flux I2S indisponible : %s (RAM DMA libre %u o, plus grand bloc %u o)", esp_err_to_name(e),
@@ -186,6 +210,10 @@ static esp_err_t stream_open(int rate, bool fixed)
         s_busy = false;
     } else {
         s_fixed = fixed;
+        s_low = low;
+        s_mix.rate = rate;
+        s_mix.pos = s_mix.end = 0;
+        s_mix_req = false;
         /* flux « fixe » (tonalité de relais) : signal exact, sans filtre */
         s_hp_on = !fixed;
         hp_init(&s_hp[0], SPK_HP_HZ, 0.5412f, rate);
@@ -194,8 +222,10 @@ static esp_err_t stream_open(int rate, bool fixed)
     return e;
 }
 
-esp_err_t sound_stream_open(int rate) { return stream_open(rate, false); }
-esp_err_t sound_stream_open_fixed(int rate) { return stream_open(rate, true); }
+esp_err_t sound_stream_open(int rate) { return stream_open(rate, false, false); }
+esp_err_t sound_stream_open_fixed(int rate) { return stream_open(rate, true, false); }
+esp_err_t sound_stream_open_low(int rate) { return stream_open(rate, false, true); }
+bool sound_stream_wanted(void) { return s_want; }
 
 /* Limiteur doux : linéaire jusqu'à KNEE, puis courbe qui tend vers la
  * pleine échelle sans jamais l'atteindre. Permet un gain élevé sur la
@@ -222,6 +252,12 @@ void sound_stream_write(const int16_t *mono, int n, int gain_q12)
     if (!s_fixed) gain_q12 = (int)(((int64_t)gain_q12 * s_master) >> 12);
     if (gain_q12 == 0) mono = NULL;                 /* silencieux : garde le rythme */
     const float g = gain_q12 / 4096.0f;
+    if (s_mix_req) {
+        s_mix.b = s_req;
+        s_mix.pos = 0;
+        s_mix.end = s_mix.rate * (s_mix.b.on_ms + s_mix.b.off_ms) / 1000 * s_mix.b.n;
+        s_mix_req = false;
+    }
     while (n > 0) {
         int k = n < 128 ? n : 128;
         for (int i = 0; i < k; i++) {
@@ -230,7 +266,7 @@ void sound_stream_write(const int16_t *mono, int n, int gain_q12)
             float v = x * g;
             if (v > 1e6f) v = 1e6f;                 /* borne avant conversion entière */
             if (v < -1e6f) v = -1e6f;
-            buf[2 * i] = buf[2 * i + 1] = soft_clip((int32_t)v);
+            buf[2 * i] = buf[2 * i + 1] = soft_clip((int32_t)v + (s_low ? mix_beep() : 0));
         }
         size_t w;
         i2s_channel_write(s_stream, buf, 2 * k * sizeof(int16_t), &w, pdMS_TO_TICKS(500));
@@ -246,6 +282,7 @@ void sound_stream_close(void)
     s_stream = NULL;
     s_fixed = false;
     s_hp_on = false;
+    s_low = false;
     s_busy = false;
 }
 
@@ -254,7 +291,13 @@ int  sound_last_error(void) { return s_last_err; }
 
 void sound_beeps(int n, int freq_hz, int on_ms, int off_ms)
 {
-    if (s_busy || n <= 0 || s_master == 0) return;    /* silencieux : ampli laissé coupé */
+    if (n <= 0 || on_ms <= 0 || s_master == 0) return;
+    if (s_low && !s_mix_req) {
+        s_req = (beeps_t){ n, freq_hz, on_ms, off_ms };
+        s_mix_req = true;
+        return;
+    }
+    if (s_busy) return;    /* silencieux : ampli laissé coupé */
     s_busy = true;
     s_req = (beeps_t){ n, freq_hz, on_ms, off_ms };
     if (task_psram(sound_task, "sound", 3072, NULL, 3, NULL, tskNO_AFFINITY) != pdPASS) s_busy = false;
