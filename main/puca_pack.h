@@ -13,6 +13,8 @@
 const p3_mesh_t *pk_mesh(const char *name);
 /* table des couleurs des objets : 64 × RVB 8 bits */
 const uint8_t *pk_props(void);
+/* son « nom » (24 kHz mono, ADPCM IMA), lu directement en flash ; NULL si absent */
+const uint8_t *pk_sound(const char *name, uint32_t *len);
 /* icône (dessinée en 72×72) réduite à px × px, gardée jusqu'à pk_free() */
 const lv_image_dsc_t *pk_icon(const char *name, int px);
 /* décor JPEG → RGB565 tramé (dst : w × h) */

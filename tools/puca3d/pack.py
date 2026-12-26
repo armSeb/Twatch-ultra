@@ -1,14 +1,14 @@
 """
 pack.py — assemble assets/puca.pak à partir des .msh, des décors et des icônes.
-    python3 pack.py <msh> <décors> <icônes> <sortie.pak>
+    python3 pack.py <msh> <décors> <icônes> <sortie.pak> <sons>
 Format : "PPAK", nombre, puis {nom[16], position, longueur, taille décompressée}.
 """
-import sys, os, glob, struct, zlib, io, subprocess, tempfile
+import sys, os, glob, struct, zlib, io, subprocess, tempfile, wave
 import numpy as np
 from PIL import Image
 from palette import props_albedo
 
-MSH, SC, ICO, OUT = sys.argv[1:5]
+MSH, SC, ICO, OUT, SND = sys.argv[1:6]
 E = []
 def raw(n, b): E.append((n, b, 0))
 def pack(n, b):
@@ -59,6 +59,24 @@ with tempfile.TemporaryDirectory() as t:
         b = subprocess.run([t + '/fi', str(i)], env={'PUCA_PAK': OUT}, stdout=subprocess.PIPE, check=True).stdout
         d = np.frombuffer(b[b.index(b'ENDHDR\n') + 7:], np.uint8).reshape(288, 288, 4)
         icon(n, Image.fromarray(d).convert('RGBa').resize((72, 72), Image.BOX).convert('RGBA'))
+
+# ------------------------------------------------------------------ sons : ADPCM IMA, quartet bas d'abord
+STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
+def adpcm(x):
+    p, ix, o = 0, 0, []
+    for v in x:
+        s = STEP[ix]; d = v - p; c = 8 if d < 0 else 0; d = abs(d); e = s >> 3
+        if d >= s: c |= 4; d -= s; e += s
+        if d >= s >> 1: c |= 2; d -= s >> 1; e += s >> 1
+        if d >= s >> 2: c |= 1; e += s >> 2
+        p = max(-32768, min(32767, p - e if c & 8 else p + e))
+        ix = max(0, min(88, ix + (-1 if not c & 4 else 2 * (c & 3) + 2)))
+        o.append(c)
+    if len(o) & 1: o.append(0)
+    return bytes(o[i] | o[i + 1] << 4 for i in range(0, len(o), 2))
+for p in sorted(glob.glob(SND + '/*.wav')):
+    with wave.open(p) as w: x = np.frombuffer(w.readframes(w.getnframes()), '<i2').tolist()
+    raw('s:' + os.path.basename(p)[:-4], adpcm(x))
 write()
 print(OUT, os.path.getsize(OUT), 'octets')
-for k in ('-', '@', ''): print(k or 'maillages', sum(len(b) for n, b, _ in E if (k and k in n) or (not k and '-' not in n and '@' not in n)))
+for k in ('-', '@', ':', ''): print(k or 'maillages', sum(len(b) for n, b, _ in E if (k and k in n) or (not k and '-' not in n and '@' not in n and ':' not in n)))

@@ -811,7 +811,6 @@ static void feed_choice_cb(lv_event_t *e)
 /* ------------------------------------------------------------------ la Course sauvage */
 static void run_leave(void)
 {
-    puca_sfx_session(false);
     run_close();
     s_running = false;
     if (v_sheet) sheet_close();
@@ -829,7 +828,6 @@ static void run_again_cb(lv_event_t *e)
     lv_obj_t *s = v_sheet;
     v_sheet = NULL;
     if (s) lv_obj_delete_async(s);
-    if (m.sound) puca_sfx_session(true);
     run_restart(m.best);
 }
 static void run_quit_cb(lv_event_t *e) { run_leave(); }
@@ -840,8 +838,7 @@ static void run_over(int meters, int wisps, int golden)
     int c = puca_run_done(&m, meters, wisps, golden * 2, &rec);
     save();
     rec = rec && meters >= 50;
-    puca_sfx_session(false);
-    if (s_shown) sfx(rec ? SFX_WIN : SFX_LOSE);
+    if (s_shown && rec) sfx(SFX_WIN);                         /* sinon la chute a déjà tout dit */
     if (v_sheet) sheet_close();
     v_sheet = lv_obj_create(v_root);
     lv_obj_remove_style_all(v_sheet);
@@ -893,7 +890,6 @@ static void run_start(void)
     if (!run_open(v_root, s_fb, &c, &cb)) { say(_("Mémoire insuffisante"), 2000); return; }
     s_running = true;
     hide(v_home);
-    if (m.sound) puca_sfx_session(true);
 }
 
 static void play_choice_cb(lv_event_t *e)
@@ -1334,7 +1330,8 @@ static void spk_cb(lv_event_t *e)
     m.sound = !m.sound;
     save();
     refresh_ui();
-    if (m.sound) puca_sfx(SFX_TAP);
+    puca_sfx_session(m.sound);
+    sfx(SFX_TAP);
 }
 
 static void back_cb(lv_event_t *e) { app_close(); }
@@ -1749,6 +1746,7 @@ static void on_show(void)
     if (!v_tmr) v_tmr = lv_timer_create(tick_cb, TICK_MS, NULL);
     else lv_timer_resume(v_tmr);
     power_hold_active(true);
+    if (m.sound) puca_sfx_session(true);
     if (s_ld != LD_ENGINE) p3_worker(true);
     wide_inval(true);
     if (s_ld == LD_DONE && !s_running) light(false);

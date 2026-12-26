@@ -110,7 +110,8 @@ driver), native `esp_lcd`, ESP-IDF 5 `i2c_master` on a single I2C bus.
   sunrise and sunset (`puca_sun()`, central France) and adds sun, moon phase, stars and clouds.
   The running game computes 205×251 pixels, doubled straight into LVGL's DMA strip. Models,
   scenes and icons come from `tools/puca3d/` (Python and Blender), packed into `assets/puca.pak`
-  (≈ 470 KB, embedded in the firmware, unpacked to PSRAM on open, freed on close).
+  (≈ 750 KB, embedded in the firmware, unpacked to PSRAM on open, freed on close). Effects (`sounds.py`, 24 kHz ADPCM read from flash) are mixed on six voices by a
+  task that runs ahead of the display, into a 16 ms stream (`sound_stream_open_low`).
 - **Mouse** (`app_mouse.c`, `ble_hid.c`, guide: [mouse.md](mouse.md)): HID over GATT.
   `ble_set_hid_mode()` then `ble_start()` restart NimBLE with another identity (static address
   derived differently from the MAC, name, appearance 0x03C2), the HID services (mouse report 1,

@@ -119,8 +119,9 @@ sur un seul bus I2C.
   (`puca_sun()`, centre de la France) et y pose soleil, phase de lune, étoiles et nuages. La
   course calcule 205×251 pixels, doublés directement dans la bande DMA de LVGL. Modèles, décors
   et icônes viennent de `tools/puca3d/` (Python et Blender), réunis dans `assets/puca.pak`
-  (≈ 470 Ko, embarqué dans le firmware, décompressé en PSRAM à l'ouverture, rendu à la
-  fermeture).
+  (≈ 750 Ko, embarqué dans le firmware, décompressé en PSRAM à l'ouverture, rendu à la
+  fermeture). Les effets (`sounds.py`, ADPCM 24 kHz lu en flash) sont mélangés sur six voix par une
+  tâche prioritaire sur l'affichage, dans un flux à réserve de 16 ms (`sound_stream_open_low`).
 - **Souris** (`app_mouse.c`, `ble_hid.c`, guide : [mouse.md](mouse.md)) : HID over GATT.
   `ble_set_hid_mode()` puis `ble_start()` redémarrent NimBLE avec une autre identité (adresse
   statique dérivée autrement de la MAC, nom, apparence 0x03C2), les services HID (rapports

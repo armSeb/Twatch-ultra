@@ -104,6 +104,15 @@ const uint8_t *pk_props(void)
     return e ? pak0 + e->off : NULL;
 }
 
+const uint8_t *pk_sound(const char *name, uint32_t *len)
+{
+    char b[16];
+    snprintf(b, sizeof b, "s:%s", name);
+    const ent_t *e = find(b);
+    *len = e ? e->len : 0;
+    return e ? pak0 + e->off : NULL;
+}
+
 #define IW 72
 const lv_image_dsc_t *pk_icon(const char *name, int px)
 {

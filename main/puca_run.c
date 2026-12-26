@@ -348,7 +348,7 @@ static void catch_wisp(obj_t *o)
         R->combo = R->combo_t > 0 ? R->combo + 1 : 0;
         R->combo_t = .8f;
         R->wisps += R->ghost > 0 ? 2 : 1;
-        R->cb.sfx((puca_sfx_t)(SFX_WISP0 + LV_MIN(R->combo, 5)));      /* la note monte avec la série */
+        R->cb.sfx((puca_sfx_t)(SFX_WISP0 + LV_MIN(R->combo, SFX_WISP_N - 1)));      /* la note monte avec la série */
         if (R->ghost <= 0) R->gauge += 1 / 36.0f;
     }
     for (int i = 0; i < (gold ? 10 : 3); i++) spark(o->x, o->y, o->z, 1.6f, gold ? .16f : .11f, .45f, gold ? 0xFE86 : 0x5F3F);
@@ -399,7 +399,7 @@ static void rules(float dt)
         if (ghost) {                                            /* il passe au travers : éclats */
             for (int k = 0; k < 6; k++) spark(o->x, o->y, .6f, 2.5f, .16f, .5f, 0x9EDF);
             o->type = O_NONE;
-            R->cb.sfx(SFX_TAP);
+            R->cb.sfx(SFX_THROUGH);
             continue;
         }
 #ifdef SIM_RUN_HIT
