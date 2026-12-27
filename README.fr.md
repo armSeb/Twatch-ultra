@@ -69,7 +69,7 @@ arrondis de la dalle)*
   tactile, télécommande de présentation et multimédia en Bluetooth —
   [guide](docs/fr/mouse.md)). Une app ouverte reste en place : l'écran s'éteint dessus et s'y
   rallume. Un petit cadre permet d'en ajouter une en un seul fichier.
-- **Púca**, animal virtuel en pixel art tiré du folklore irlandais —
+- **Púca**, animal virtuel en 3D tiré du folklore irlandais, avec course, quêtes et garde-robe —
   [guide](docs/fr/puca.md).
 - **Démo « Tír na nÓg »**, une intro façon démoscène de 2 minutes calculée sur la montre —
   [guide](docs/fr/demo.md).
@@ -230,11 +230,13 @@ Cela efface tout (appairages compris). Les mises à jour suivantes passent par l
 
 ### 3. Mettre à jour par Wi-Fi (sans câble)
 
-1. Montre : *Réglages › Mise à jour › Démarrer*. Le Bluetooth se coupe ; la montre crée le
-   réseau Wi-Fi **twatch-ultra-OTA** et affiche son mot de passe.
+1. Montre : *Réglages › Mise à jour › Mise à jour locale*. Le Bluetooth se coupe ; la montre crée le
+   réseau Wi-Fi **twatch-ultra-OTA** et affiche son mot de passe et l'adresse à ouvrir.
 2. iPhone ou ordinateur : rejoindre ce réseau, ouvrir **http://192.168.4.1**, choisir
    `twatch-ultra-app.bin`, *Envoyer*.
 3. La montre vérifie l'image (nom du projet, SHA-256), l'active et redémarre.
+
+![Réglages › Mise à jour](docs/img/update-fr.png)
 
 Ou directement depuis GitHub, par le Wi-Fi de la maison (réseaux connus), Bluetooth et MeshCore
 actifs : *Réglages › Mise à jour › Chercher sur GitHub*, puis **Installer la x.y.z** si la

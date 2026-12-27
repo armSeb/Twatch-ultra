@@ -19,6 +19,7 @@ tiers suivants, chacun sous sa propre licence.*
 | [cJSON](https://github.com/DaveGamble/cJSON) (via ESP-IDF) | linked (web pages) | Dave Gamble and cJSON contributors | MIT |
 | wpa_supplicant, newlib and the other ESP-IDF firmware components | linked | see ESP-IDF's `docs/en/COPYRIGHT.rst` | BSD and others, as listed there |
 | [LVGL](https://github.com/lvgl/lvgl) 9.2.2 | linked | LVGL Kft | MIT |
+| [TJpgDec](http://elm-chan.org/fsw/tjpgd/) (bundled with LVGL, Púca scenes) | linked | ChaN | TJpgDec license (BSD-like) |
 | [Montserrat](https://github.com/JulietaUla/Montserrat) (Medium), converted to bitmaps in `main/fonts/` | embedded | Julieta Ulanovsky and contributors | SIL Open Font License 1.1 |
 | [DejaVu Sans](https://dejavu-fonts.github.io) (Greek, arrows, maths, symbols), converted to bitmaps in `main/fonts/` | embedded | Bitstream, Inc.; DejaVu changes are in the public domain | Bitstream Vera Fonts license (permissive) |
 | [DejaVu Serif](https://dejavu-fonts.github.io) Bold (titles of the Pub and Retro themes), converted to bitmaps in `main/fonts/font_title_serif.c` | embedded | Bitstream, Inc.; DejaVu changes are in the public domain | Bitstream Vera Fonts license (permissive) |

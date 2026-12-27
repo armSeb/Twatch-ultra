@@ -65,7 +65,7 @@ corners)*
   **Tone** (repeater access tone), **Mouse** (Bluetooth touchpad, clicker and media remote —
   [guide](docs/en/mouse.md)). An open app stays put: the screen turns off on it and wakes
   back to it. A small app framework lets you add one in a single file.
-- **Púca**, a pixel-art virtual pet from Irish folklore — [guide](docs/en/puca.md).
+- **Púca**, a 3D virtual pet from Irish folklore, with a running game, quests and a wardrobe — [guide](docs/en/puca.md).
 - **Demo "Tír na nÓg"**, a 2-minute demoscene-style intro computed on the watch —
   [guide](docs/en/demo.md).
 - **Soar**, a full-screen flying game over an invented Irish landscape: tilt your wrist to fly
@@ -223,11 +223,13 @@ This erases everything (including pairings). Later updates go over Wi-Fi.
 
 ### 3. Update over Wi-Fi (no cable)
 
-1. Watch: *Settings › Update › Start*. Bluetooth turns off; the watch creates the Wi-Fi
-   network **twatch-ultra-OTA** and shows its password.
+1. Watch: *Settings › Update › Local update*. Bluetooth turns off; the watch creates the Wi-Fi
+   network **twatch-ultra-OTA** and shows its password and the address to open.
 2. iPhone or computer: join that network, open **http://192.168.4.1**, choose
    `twatch-ultra-app.bin`, *Send*.
 3. The watch checks the image (project name, SHA-256), activates it and restarts.
+
+![Settings › Update](docs/img/update-en.png)
 
 Or straight from GitHub, over the home Wi-Fi (known networks), with Bluetooth and MeshCore
 running: *Settings › Update › Check GitHub*, then **Install x.y.z** if the latest release is
