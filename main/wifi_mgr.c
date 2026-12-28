@@ -61,6 +61,9 @@ static volatile bool s_kick, s_reload;
 static uint32_t s_ble_pauser;            /* tenant qui a suspendu le Bluetooth */
 static volatile int s_reason;
 static bool s_scan_radio;                /* analyseur : radio voulue allumée */
+#define WIFI_HOLD_RADIO_ONLY (WIFI_HOLD_SCAN | WIFI_HOLD_TALK)
+/* un tenant sans connexion veut la radio allumée (analyseur, talkie) */
+static bool radio_only(void) { return s_scan_radio || (s_holders & WIFI_HOLD_TALK); }
 static bool s_ap_run;                    /* point d'accès en marche (sous s_drv) */
 static volatile bool s_ap_fail;          /* démarrage raté : pas de nouvel essai avant un choix */
 static char s_ap_pass[12];
@@ -528,7 +531,7 @@ bool wifi_ap_mode(void) { return settings_get()->wifi_ap; }
 static bool ap_wanted(void)
 {
     return settings_get()->wifi_ap && !s_blocked && !s_ap_fail &&
-           (s_holders & (WIFI_HOLD_CONNECT | WIFI_HOLD_SCAN)) == WIFI_HOLD_USER;
+           (s_holders & (WIFI_HOLD_CONNECT | WIFI_HOLD_RADIO_ONLY)) == WIFI_HOLD_USER;
 }
 
 static void ap_start_locked(void)
@@ -677,7 +680,7 @@ static void wifi_task(void *arg)
                         portEXIT_CRITICAL(&s_mux);
                         post_state();
                         /* longue attente : radio coupée, sauf si l'analyseur s'en sert */
-                        if ((none || BACKOFF_S[i] >= 30) && !(s_holders & WIFI_HOLD_SCAN)) radio_stop_locked();
+                        if ((none || BACKOFF_S[i] >= 30) && !(s_holders & WIFI_HOLD_RADIO_ONLY)) radio_stop_locked();
                     }
                 }
                 drv_unlock();
@@ -769,6 +772,13 @@ esp_err_t wifi_acquire(uint32_t holder, uint32_t flags)
         /* pilote déjà prêt (et connexion déjà voulue) : rien à attendre de la
          * tâche, qui peut être au milieu d'un essai (jusqu'à 15 s par réseau) */
         s_holders |= holder;
+        if (holder & WIFI_HOLD_TALK) {
+            drv_lock();
+            radio_start_locked();
+            if (s_started) apply_ps_locked();
+            drv_unlock();
+            sleep_policy();
+        }
         sync_holders();
         kick_task();
         wifi_ble_policy();
@@ -783,7 +793,7 @@ esp_err_t wifi_acquire(uint32_t holder, uint32_t flags)
         return e;
     }
     s_holders |= holder;
-    if (holder & WIFI_HOLD_CONNECT) {
+    if (holder & (WIFI_HOLD_CONNECT | WIFI_HOLD_TALK)) {
         if (!radio_start_locked()) ESP_LOGW(TAG, "esp_wifi_start a échoué");
     }
     if (s_started) apply_ps_locked();
@@ -836,7 +846,7 @@ void wifi_release(uint32_t holder)
         set_state(WIFI_OFF, NULL, "");
         if (driver_init_locked(0, false) == ESP_OK) {
             s_holders = keep;
-            if ((keep & WIFI_HOLD_CONNECT) || s_scan_radio) radio_start_locked();
+            if ((keep & WIFI_HOLD_CONNECT) || radio_only()) radio_start_locked();
             set_state(WIFI_IDLE, NULL, "");
         } else {
             /* plus assez de RAM : le Wi-Fi global s'arrête */
@@ -847,7 +857,7 @@ void wifi_release(uint32_t holder)
         }
     } else if (stop_connect) {
         if (s_started) esp_wifi_disconnect();
-        if (!s_scan_radio) radio_stop_locked();
+        if (!radio_only()) radio_stop_locked();
         set_state(WIFI_IDLE, NULL, "");
     }
     s_abort = false;
