@@ -415,6 +415,8 @@ static void talk_start(void)
     ESP_LOGI(TAG, "écoute canal %u", s_ch_cur);
 }
 
+bool talkie_tx_busy(void) { return s_tx || s_ptt_touch || s_ptt_boot; }
+
 /* bouton BOOT (voice.c → app_voice) : true = pris pour parler */
 bool talkie_boot_ptt(void)
 {

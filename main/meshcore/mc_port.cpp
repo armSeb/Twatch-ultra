@@ -1324,10 +1324,11 @@ extern "C" bool display_ui_busy(void);      /* display.c */
 extern "C" bool sound_busy(void);           /* sound.c : bip ou flux (lecture, radio, modules) */
 extern "C" bool rec_active(void);           /* recorder.c : enregistrement */
 extern "C" bool voice_busy(void);           /* voice.c : micro pris */
+extern "C" bool talkie_tx_busy(void);       /* app_talkie.c : émission en cours */
 extern "C" bool mc_flash_ok(void)
 {
     static int64_t since;
-    if (!display_ui_busy() && !sound_busy() && !rec_active() && !voice_busy()) { since = 0; return true; }
+    if (!display_ui_busy() && !sound_busy() && !rec_active() && !voice_busy() && !talkie_tx_busy()) { since = 0; return true; }
     int64_t now = esp_timer_get_time();
     if (!since) since = now;
     return now - since >= FLASH_DEFER_MAX_US;
