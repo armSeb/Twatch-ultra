@@ -40,6 +40,7 @@
 #include "talkie.h"
 #include "nvs.h"
 #include "esp_now.h"
+#include "esp_coexist.h"
 #include "esp_wifi.h"
 #include "esp_timer.h"
 #include "esp_log.h"
@@ -60,8 +61,14 @@ static const char *TAG = "talkie";
 #define CH_MIN      1
 #define CH_MAX      13
 #define CH_DEF      1                   /* canal par défaut d'atomic14 */
-#define AGC_TARGET  14000.0f            /* crête visée après gain (≈ −7 dBFS) */
-#define AGC_MAX     24.0f               /* +27 dB au plus */
+/* gain automatique par paquet, comme le magnétophone : le micro PDM est
+ * très faible (crêtes brutes de quelques centaines), il faut jusqu'à +48 dB */
+#define AGC_LIM     28000.0f            /* crête au-dessus : gain baissé aussitôt */
+#define AGC_LOW     14000.0f            /* crête en dessous : gain remonté après AGC_HOLD_US */
+#define AGC_MAX     251.0f              /* +48 dB */
+#define AGC_START   32.0f               /* +30 dB d'entrée : la parole y est */
+#define AGC_UP_DBS  6.0f                /* remontée, dB par seconde */
+#define AGC_HOLD_US 500000LL
 
 static const uint8_t BCAST[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
 
@@ -215,39 +222,57 @@ static void transmit(void)
 
     int16_t pcm[PKT];
     uint8_t pkt[PKT];
-    float x1 = 0, y1 = 0, env = 300.0f, g = 4.0f;
+    float x1 = 0, y1 = 0, g = AGC_START, raw_pk = 0;
     const float hp = expf(-2.0f * (float)M_PI * 120.0f / RATE);    /* continu du PDM + souffle grave */
+    const float up = powf(10.0f, AGC_UP_DBS * PKT / RATE / 20.0f);
+    int64_t calm_since = 0;
     int warm = 4;                                       /* 60 ms : le PDM se stabilise */
+    uint32_t sent = 0, lost = 0;
+    float y[PKT];
     while (ptt_held()) {
         size_t got = 0;
         if (i2s_channel_read(rx, pcm, sizeof pcm, &got, pdMS_TO_TICKS(200)) != ESP_OK || got != sizeof pcm) {
             s_mic_fail = true;
             break;
         }
+        float pk = 0;
         for (int i = 0; i < PKT; i++) {
             float x = pcm[i];
-            float y = hp * (y1 + x - x1);
-            x1 = x; y1 = y;
-            /* gain automatique : suit la crête (attaque immédiate, retour ≈ 1 s) */
-            float a = fabsf(y);
-            env = a > env ? a : env * 0.99994f;
-            if (env < 300.0f) env = 300.0f;             /* silence : pas de bruit gonflé à fond */
-            float gt = AGC_TARGET / env;
-            if (gt > AGC_MAX) gt = AGC_MAX;
-            g += (gt - g) * (gt < g ? 0.05f : 0.0005f);
-            int v = (int)(y * g) + 32768;
-            if (v < 0) v = 0;
-            if (v > 65535) v = 65535;
-            pkt[i] = (uint8_t)(v >> 8);
+            float v = hp * (y1 + x - x1);
+            x1 = x; y1 = v;
+            y[i] = v;
+            if (fabsf(v) > pk) pk = fabsf(v);
         }
         if (warm > 0) { warm--; continue; }
+        if (pk > raw_pk) raw_pk = pk;
+        /* gain du paquet, interpolé d'un bout à l'autre (pas de « zip ») */
+        int64_t now = esp_timer_get_time();
+        float g0 = g;
+        if (pk * g > AGC_LIM) { g = AGC_LIM / pk; calm_since = now; }
+        else if (pk * g < AGC_LOW && now - calm_since > AGC_HOLD_US) g *= up;
+        if (g > AGC_MAX) g = AGC_MAX;
+        if (g < 1.0f) g = 1.0f;
+        float step = (g - g0) / PKT, gi = g0;
+        for (int i = 0; i < PKT; i++) {
+            gi += step;
+            float v = y[i] * gi;
+            /* arrondi au plus proche (le bruit de quantification 8 bits reste centré) */
+            int q = (int)lrintf(v / 256.0f) + 128;
+            pkt[i] = (uint8_t)(q < 0 ? 0 : q > 255 ? 255 : q);
+        }
+        /* file ESP-NOW pleine (radio prise par le Bluetooth) : on attend un
+         * peu plutôt que de perdre le paquet ; la lecture du micro a du jeu
+         * (4 tampons DMA de 15 ms) */
         e = esp_now_send(BCAST, pkt, PKT);
-        if (e == ESP_ERR_ESPNOW_NO_MEM) {                /* file pleine : on souffle et on réessaie */
-            vTaskDelay(pdMS_TO_TICKS(3));
+        for (int k = 0; k < 4 && e == ESP_ERR_ESPNOW_NO_MEM; k++) {
+            vTaskDelay(pdMS_TO_TICKS(2));
             e = esp_now_send(BCAST, pkt, PKT);
         }
-        if (e == ESP_OK) s_tx_pkts++;
+        if (e == ESP_OK) { sent++; s_tx_pkts++; }
+        else lost++;
     }
+    ESP_LOGI(TAG, "émission : %lu paquets envoyés, %lu perdus, crête brute %.0f, gain %.0f dB",
+             (unsigned long)sent, (unsigned long)lost, raw_pk, 20.0f * log10f(g));
     i2s_channel_disable(rx);
     i2s_del_channel(rx);
     mic_pins_idle();
@@ -330,6 +355,7 @@ static void talk_stop(void)
     for (int i = 0; i < 100 && s_task_run; i++) vTaskDelay(pdMS_TO_TICKS(10));
     esp_now_unregister_recv_cb();
     esp_now_deinit();
+    esp_coex_preference_set(ESP_COEX_PREFER_BALANCE);
     wifi_release(WIFI_HOLD_TALK);
     power_hold_nosleep(false);
     if (!s_task_run) {                                  /* tâche finie : l'anneau n'est plus lu */
@@ -372,9 +398,12 @@ static void talk_start(void)
         return;
     }
     power_hold_nosleep(true);                           /* l'horloge I2S et la radio tournent */
+    /* avec le Bluetooth : plus de créneaux radio pour le Wi-Fi, sinon la
+     * file ESP-NOW déborde et la voix arrive hachée */
+    esp_coex_preference_set(ESP_COEX_PREFER_WIFI);
     s_quit = false;
     s_task_run = true;
-    if (task_psram(talk_task, "talkie", 4096, NULL, 6, &s_task, 1) != pdPASS) {
+    if (task_psram(talk_task, "talkie", 6144, NULL, 6, &s_task, 1) != pdPASS) {
         s_task_run = false;
         s_task = NULL;
         s_state = T_ON;
@@ -439,7 +468,15 @@ static void refresh(void)
     btn_look(s_tx || s_ptt_touch);
 }
 
-static void tick_cb(lv_timer_t *t) { refresh(); }
+static void tick_cb(lv_timer_t *t)
+{
+    if (s_ptt_touch) {                                  /* doigt levé ailleurs que sur le bouton */
+        lv_indev_t *in = lv_indev_active();
+        if (!in) in = lv_indev_get_next(NULL);
+        if (in && lv_indev_get_state(in) == LV_INDEV_STATE_RELEASED) s_ptt_touch = false;
+    }
+    refresh();
+}
 
 static void set_channel(int dir)
 {
@@ -461,9 +498,11 @@ static void ptt_cb(lv_event_t *e)
         s_ptt_touch = true;
         TaskHandle_t t = s_task;
         if (t) xTaskNotifyGive(t);
-    } else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
+    } else if (c == LV_EVENT_RELEASED) {
         s_ptt_touch = false;
     }
+    /* PRESS_LOST (doigt qui glisse hors du bouton) n'arrête pas l'émission :
+     * seul le doigt levé compte, relu par tick_cb */
     refresh();
 }
 
@@ -510,6 +549,8 @@ static void create(lv_obj_t *scr)
     lv_obj_add_event_cb(v_btn, ptt_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(v_btn, ptt_cb, LV_EVENT_PRESS_LOST, NULL);
     lv_obj_remove_flag(v_btn, LV_OBJ_FLAG_GESTURE_BUBBLE);   /* pas de geste de retour en parlant */
+    lv_obj_remove_flag(v_btn, LV_OBJ_FLAG_SCROLL_CHAIN);
+    lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);         /* un glissé ne vole pas l'appui */
 
     talk_start();
     refresh();
