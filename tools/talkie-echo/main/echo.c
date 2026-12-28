@@ -7,7 +7,7 @@
  * 1 s après la fin de la parole : on parle, on relâche, on s'entend.
  * 12 s au plus par passage.
  *
- * Canal : 1 par défaut. Un appui sur le bouton BOOT (GPIO9 sur le C3) passe
+ * Canal : 1 par défaut. Un appui sur le bouton BOOT (GPIO9 sur C3, GPIO0 sur S3) passe
  * au canal suivant (1..13), retenu en NVS. Le journal série (USB) dit tout.
  */
 #include <string.h>
@@ -26,7 +26,11 @@
 #define PKT       250
 #define MAX_PKTS  768                    /* 768 × 15,6 ms = 12 s */
 #define SILENCE_US 1000000               /* fin de parole : 1 s sans paquet */
+#if CONFIG_IDF_TARGET_ESP32C3
 #define BTN       GPIO_NUM_9             /* BOOT sur l'ESP32-C3 */
+#else
+#define BTN       GPIO_NUM_0             /* BOOT sur l'ESP32 et l'ESP32-S3 */
+#endif
 
 static const char *TAG = "echo";
 static const uint8_t BCAST[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
