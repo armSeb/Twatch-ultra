@@ -480,14 +480,24 @@ static void refresh(void)
     btn_look(s_tx || s_ptt_touch);
 }
 
+#define PTT_REL_US 400000                               /* doigt levé depuis 0,4 s : fin d'émission */
+
 static void tick_cb(lv_timer_t *t)
 {
-    if (s_ptt_touch) {                                  /* doigt levé ailleurs que sur le bouton */
-        lv_indev_t *in = lv_indev_active();
-        if (!in) in = lv_indev_get_next(NULL);
-        if (in && lv_indev_get_state(in) == LV_INDEV_STATE_RELEASED) s_ptt_touch = false;
+    static int64_t rel_since;
+    if (s_ptt_touch) {
+        bool down = false;
+        for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in))
+            if (lv_indev_get_type(in) == LV_INDEV_TYPE_POINTER && lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED) down = true;
+        int64_t now = esp_timer_get_time();
+        if (down) rel_since = 0;
+        else if (!rel_since) rel_since = now;
+        else if (now - rel_since >= PTT_REL_US) { s_ptt_touch = false; rel_since = 0; refresh(); }
+    } else {
+        rel_since = 0;
     }
-    refresh();
+    static int n;
+    if (++n % 4 == 0) refresh();                        /* 50 ms pour le doigt, 200 ms pour l'affichage */
 }
 
 static void set_channel(int dir)
@@ -510,11 +520,11 @@ static void ptt_cb(lv_event_t *e)
         s_ptt_touch = true;
         TaskHandle_t t = s_task;
         if (t) xTaskNotifyGive(t);
-    } else if (c == LV_EVENT_RELEASED) {
-        s_ptt_touch = false;
     }
-    /* PRESS_LOST (doigt qui glisse hors du bouton) n'arrête pas l'émission :
-     * seul le doigt levé compte, relu par tick_cb */
+    /* RELEASED / PRESS_LOST n'arrêtent pas l'émission : un doigt immobile
+     * n'est plus signalé par le CST9217 et LVGL croit à un relâchement
+     * (émission hachée toutes les secondes). tick_cb arrête quand le doigt
+     * est levé depuis PTT_REL_US. */
     refresh();
 }
 
@@ -581,7 +591,7 @@ static void on_show(void)
 {
     s_shown = true;
     if (s_state == T_OFF) talk_start();
-    if (!v_tick) v_tick = lv_timer_create(tick_cb, 200, NULL);
+    if (!v_tick) v_tick = lv_timer_create(tick_cb, 50, NULL);
     refresh();
 }
 
