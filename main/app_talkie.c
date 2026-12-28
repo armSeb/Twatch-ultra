@@ -237,7 +237,7 @@ static void transmit(void)
         size_t have = 0;
         while (have < sizeof pcm && ptt_held()) {
             size_t got = 0;
-            esp_err_t re = i2s_channel_read(rx, (uint8_t *)pcm + have, sizeof pcm - have, &got, pdMS_TO_TICKS(250));
+            esp_err_t re = i2s_channel_read(rx, (uint8_t *)pcm + have, sizeof pcm - have, &got, 250);   /* en ms, pas en ticks */
             have += got;
             if (re == ESP_OK || got) { read_fail = 0; continue; }
             ESP_LOGW(TAG, "lecture micro : %s", esp_err_to_name(re));
