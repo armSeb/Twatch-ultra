@@ -198,7 +198,7 @@ static void transmit(void)
 {
     i2s_chan_handle_t rx = NULL;
     i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
-    cc.dma_desc_num = 4;
+    cc.dma_desc_num = 8;                                /* 8 × 15,6 ms : un gel de 120 ms ne perd rien */
     cc.dma_frame_num = PKT;
     i2s_pdm_rx_config_t pc = {
         .clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(RATE),
@@ -229,12 +229,22 @@ static void transmit(void)
     int warm = 4;                                       /* 60 ms : le PDM se stabilise */
     uint32_t sent = 0, lost = 0;
     float y[PKT];
+    int read_fail = 0;
     while (ptt_held()) {
-        size_t got = 0;
-        if (i2s_channel_read(rx, pcm, sizeof pcm, &got, pdMS_TO_TICKS(200)) != ESP_OK || got != sizeof pcm) {
-            s_mic_fail = true;
-            break;
+        /* un paquet entier, quitte à lire en plusieurs fois ; une lecture
+         * manquée (tâche gelée par une écriture en flash…) n'arrête pas
+         * l'émission : seul un micro muet 1 s durant est une panne */
+        size_t have = 0;
+        while (have < sizeof pcm && ptt_held()) {
+            size_t got = 0;
+            esp_err_t re = i2s_channel_read(rx, (uint8_t *)pcm + have, sizeof pcm - have, &got, pdMS_TO_TICKS(250));
+            have += got;
+            if (re == ESP_OK || got) { read_fail = 0; continue; }
+            ESP_LOGW(TAG, "lecture micro : %s", esp_err_to_name(re));
+            if (++read_fail >= 4) break;
         }
+        if (read_fail >= 4) { s_mic_fail = true; break; }
+        if (have < sizeof pcm) break;                   /* bouton relâché en cours de paquet */
         float pk = 0;
         for (int i = 0; i < PKT; i++) {
             float x = pcm[i];
