@@ -8,7 +8,7 @@ connects to it over Bluetooth to read and send messages, manage contacts and cha
 set the radio. The protocol is the upstream companion firmware (v1.19.0), so the app sees the
 watch as an ordinary MeshCore device.
 
-![MeshCore app: Contacts tab, channel conversation, Radio tab](../img/meshcore.png)
+![MeshCore app: Contacts, Channels and Radio tabs](../img/meshcore.png)
 
 ## Turning it on
 
@@ -19,7 +19,7 @@ watch as an ordinary MeshCore device.
    the same Bluetooth link as notifications: nothing else to pair.
 
 The first start creates the node's identity (keys) and saves it on the watch. Contacts (up to
-350), channels (up to 40) and the radio settings are stored in the `storage` partition and
+500), channels (up to 40) and the radio settings are stored in the `storage` partition and
 survive restarts and updates.
 
 ## Radio settings
@@ -41,7 +41,7 @@ The **MeshCore** app (first in the app list) has three tabs:
 - **Radio**: **Flood advert** (repeated across the network) and **Zero-hop advert** buttons,
   node name, frequency, SF and power, iPhone app state (connected, up to date, or
   number of messages waiting for it), radio counters (`TX` with failures, `RX` with damaged
-  packets, noise floor) and SD card state.
+  packets, noise floor), SD card state, antenna choice and **receive gain** (*Normal* / *Boosted*).
 
 Lists put conversations with **unread** messages first, then the **Public** channel (MeshCore's
 channel with the well-known key), then follow **alphabetical** order
@@ -64,7 +64,7 @@ and any UTF-8 text display as on the phone.
 At the bottom of every conversation, **Write** opens the full-screen keyboard. It works with
 any contact or channel, even without messages.
 
-![AZERTY keyboard with long-press accents, and T9 keyboard](../img/meshcore-compose.png)
+![AZERTY keyboard with long-press accents, T9 keyboard, picking a T9 letter](../img/meshcore-compose.png)
 
 - **Full keyboard** (AZERTY or QWERTY, *Settings › MeshCore*): the key that counts is the one
   under the finger **on release**, shown large above it, so you can slide to correct.
@@ -104,7 +104,7 @@ A region (*scope*) limits a message's flood to the repeaters that know it. The n
 keeps its **default** region; the iPhone app's region list and per-channel choice stay in
 the app. So the watch has its own:
 
-![Region list, channel region in the header, region picker](../img/meshcore-regions.png)
+![Region list, region picker of a channel](../img/meshcore-regions.png)
 
 - **Radio tab › Regions**: the list. **Add a region** opens the keyboard (no automatic
   capital; type the name without #, e.g. "bzh"). The bin removes it.
@@ -213,4 +213,4 @@ down and the radio does not answer (details in [hardware notes](hardware.md)).
 
 ## Not yet
 
-Predictive T9 input, low-power receive.
+Predictive T9 input.

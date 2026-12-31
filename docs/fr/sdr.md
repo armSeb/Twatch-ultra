@@ -1,9 +1,13 @@
 # SDR — spectre 2,4 GHz
 
+**Français** · [English](../en/sdr.md)
+
 L'app **SDR** affiche le spectre et le waterfall de la bande 2,4 GHz (Wi-Fi,
 Bluetooth, fours à micro-ondes, caméras…) à partir des échantillons I/Q bruts
 de la radio Wi-Fi de l'ESP32-S3. Elle reprend, en mieux, l'app SDR de la
 T-Watch 2020. Rien n'est émis.
+
+![SDR : bande, zoom sur le canal 6, occupation des canaux](../img/sdr.png)
 
 ## Mode SDR
 

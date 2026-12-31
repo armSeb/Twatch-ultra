@@ -100,6 +100,10 @@ Lance, sous AddressSanitizer et UBSan :
   (émojis gardés, écritures non dessinables retirées, formes trop longues et surrogates
   refusées), le stockage des notifications (déduplication, tri, capacité) ;
 - le modèle du Púca (croissance, sommeil, négligence, pas → trèfles) ;
+- MeshCore : signatures ed25519, base64 des clés de canal, coupe UTF-8 et tri des conversations ;
+- GNSS : trames NMEA (constellations, bruit, coupures) ;
+- Cartes : décodeur PNG (il faut Pillow) et paquets PMTiles (il faut le paquet Python
+  `pmtiles`) ; sans eux ces deux tests sont sautés ;
 - `check_i18n.py` : chaque chaîne `_()`/`N_()` a une traduction anglaise avec les mêmes
   spécificateurs printf dans le même ordre.
 
@@ -113,9 +117,20 @@ Compile sur le PC le vrai code de l'interface (`ui.c`, cadrans, apps, LVGL 9.2.2
 `/tmp/twatch-capture`) avec des données factices, rend chaque écran en mémoire et recompose
 les images de `docs/img/` (écrans en pleine taille, coins arrondis de la dalle). Les fonctions
 des pilotes sont remplacées automatiquement par des fonctions vides ; les données de
-démonstration (messages MeshCore, carte SD, batterie) sont dans
-`tools/capture/stubs_extra.c`, le scénario dans `tools/capture/script.c`. Pré-requis : gcc,
-zlib, Python 3 avec Pillow.
+démonstration sont dans `tools/capture/stubs_extra.c` (MeshCore, carte SD, batterie) et
+`stubs_apps.c` / `apps_w.c` (apps), les scénarios dans `script.c`, `script_puca.c` et
+`script_apps.c`. `web.js` fait de même pour l'interface web, dans Chromium avec de fausses
+réponses. `ONLY=puca` ou `ONLY=apps` ne refait que cette partie. Seules `maps.png` et
+`tiles.png` ne sont pas générées ici. Pré-requis : gcc, zlib, Python 3 avec Pillow, Node avec
+Playwright.
+
+## Autres outils
+
+| Dossier | Rôle |
+|---|---|
+| `tools/tuiles/` | tuiles de cartes hors ligne ([guide](tiles.md)) |
+| `tools/puca3d/` | modèles, décors et sons du Púca → `assets/puca.pak` ([guide](puca.md)) |
+| `tools/talkie-echo/` | firmware d'écho pour essayer le Talkie avec une carte ESP32 ([guide](talkie.md)) |
 
 ## Dépannage
 

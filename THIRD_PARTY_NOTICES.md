@@ -39,7 +39,9 @@ program).
 References consulted, no code copied: [LilyGoLib](https://github.com/Xinyuan-LilyGO/LilyGoLib),
 [SensorLib](https://github.com/lewisxhe/SensorLib) and [XPowersLib](https://github.com/lewisxhe/XPowersLib)
 (MIT; T-Watch Ultra pinout, register sequences; the AXP2101 battery model table is LilyGo's data), [My-TTGO-Watch](https://github.com/sharandac/My-TTGO-Watch)
-(GPL-3.0; design ideas only), Apple's public ANCS / AMS specifications and Accessory Design
+(GPL-3.0; design ideas only), [esp32-walkie-talkie](https://github.com/atomic14/esp32-walkie-talkie)
+(atomic14; ESP-NOW packet format of the Talkie app), [ESPARGOS](https://github.com/ESPARGOS) and esp-sdr
+(ESP32-S3 I/Q capture registers), Apple's public ANCS / AMS specifications and Accessory Design
 Guidelines.
 
 ## Redistributing binaries / Redistribuer les binaires

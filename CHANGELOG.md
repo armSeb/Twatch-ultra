@@ -2,6 +2,39 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.15.5 — 2026-12-28
+
+- Talkie: microphone reads wait 100 ms as intended (the driver takes milliseconds, not ticks).
+
+## 0.15.4 — 2026-12-28
+
+- Talkie: keeps transmitting while the finger stays still on *Parler*. The touch controller stops
+  reporting a motionless finger, which looked like a release about once a second; transmission now
+  ends 0.4 s after the finger is really gone.
+
+## 0.15.3 — 2026-12-28
+
+- Talkie: larger microphone buffer (125 ms), partial reads completed, and the microphone is only
+  declared unavailable after a full second without data.
+
+## 0.15.2 — 2026-12-28
+
+- MeshCore no longer writes to the internal flash while Talkie transmits (the erase froze both
+  cores and cut the voice).
+
+## 0.15.1 — 2026-12-28
+
+- Talkie: the microphone gain adapts like the recorder's (up to +48 dB), cleaner 8-bit samples,
+  Wi-Fi preferred over Bluetooth while the app is open, packets retried when the send queue is full,
+  and sliding the finger off the button no longer stops transmission.
+
+## 0.15.0 — 2026-12-27
+
+- New app **Talkie** (first built as 0.13.0): 2.4 GHz walkie-talkie over ESP-NOW. Listens while open,
+  screen off included; hold *Parler* or the BOOT button to talk. Channels 1 to 13. Same packets as
+  atomic14's ESP32 walkie-talkie.
+- `tools/talkie-echo`: echo firmware for an ESP32-S3 or ESP32-C3 board, to try Talkie alone.
+
 ## 0.14.2 — 2026-12-26
 
 - Update screen without scrolling: installed version and buttons at the top, explanations below.
@@ -26,8 +59,6 @@ All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
   treasures, daily gift, levels, wardrobe (coats, accessories, scenes, forms). The existing pet
   keeps its age, gauges and shamrocks.
 - `CONFIG_LV_USE_TJPGD` enabled (JPEG scenes); all models and pictures in `assets/puca.pak`.
-
-(0.13.0 is the Talkie app, on its own branch.)
 
 ## 0.12.2 — 2026-12-21
 

@@ -20,7 +20,7 @@ external 32.768 kHz crystal used as the Bluetooth low-power clock.
 | MAX98357A I2S amplifier | BCLK 9, WCLK 10, DOUT 11 |
 | PDM microphone | CLK 17, DATA 18 |
 | GNSS u-blox MIA-M10Q | TX 43 (ESP → GNSS), RX 44, PPS 13 |
-| BOOT button | 0 (active low); the side button is the AXP2101 power key |
+| BOOT button | 0 (active low), used by Voice and Talkie; the side button is the AXP2101 power key |
 
 **XL9555 expander**: DRV2605 enable (6), display power (7), touch reset (8), SD card detect
 (10), LoRa antenna switch (11).
@@ -30,7 +30,7 @@ external 32.768 kHz crystal used as the Bluetooth low-power clock.
 | Rail | Feeds | Firmware |
 |---|---|---|
 | DCDC1 3.3 V | ESP32-S3 | always on, never touched |
-| ALDO1 3.3 V | SD card | on when the GPS app turns it on; on while the LoRa radio runs (shared SPI bus) |
+| ALDO1 3.3 V | SD card | on while a card is inserted, even at rest: cutting power under an inserted card can damage its contents; also on while the LoRa radio runs (shared SPI bus) |
 | ALDO2 3.3 V | display | on |
 | ALDO3 3.3 V | SX1262 LoRa | on only while MeshCore runs |
 | ALDO4 1.8 V | BHI260AP | on only if raise to wake or the step counter is on |
@@ -62,8 +62,8 @@ the AXP2101 heats up above 500 mA).
 - Frames start on the TE signal, so the panel never shows a half-drawn frame. At 80 MHz on
   4 lines, a full frame (≈400 KB) takes about 10 ms.
 - No backlight: brightness is a CO5300 register. Black pixels are off.
-- **Rounded corners**: the panel's corner radius is about 84 px (`BOARD_LCD_CORNER_R`, to be
-  confirmed on the watch). Screens keep their content inside a safe area 25 px from the sides
+- **Rounded corners**: the panel's corner radius is about 84 px (`BOARD_LCD_CORNER_R`);
+  the rims of the *Pub* face, slightly rounder, use a 118 px radius, checked on the watch. Screens keep their content inside a safe area 25 px from the sides
   and 30 px from the top and bottom (`BOARD_SAFE_INSET_X/Y`); the *Pub* face and *Soar* use
   the full panel.
 
@@ -72,6 +72,9 @@ the AXP2101 heats up above 500 mA).
 Registers on 16 bits: read 12 bytes at `0xD000`, then acknowledge with `0xAB`. Byte 6 must
 be `0xAB`, byte 0 low nibble `0x06` means "pressed", byte 5 holds the number of points.
 Reset through the XL9555.
+
+**A finger that stays still is no longer reported** after about a second: LVGL then believes it
+was lifted. A hold button (Talkie) must therefore wait 0.4 s before treating it as released.
 
 ## Motion (BHI260AP)
 
@@ -109,7 +112,7 @@ turn about Y instead, which broke it. The flight game's pitch sign is set in the
 - **Full image at 0x0 erases NVS** (pairings). For USB updates, write the app at `0x20000`
   with `ota_data_initial.bin`.
 
-## Still to check on the watch
+## Measured on the watch
 
-Corner radius, panel orientation, touch coordinate mapping, panel reset timing, real
-standby consumption.
+Screen off, Bluetooth and MeshCore on, card inserted: about 4.5 mA, i.e. around ten
+days of standby on the 1100 mAh battery (0.2.50, November 2026).

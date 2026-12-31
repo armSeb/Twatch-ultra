@@ -6,7 +6,7 @@ WebRX connects the watch to one of your **OpenWebRX** or **OpenWebRX+** receiver
 (`https://` or `http://`), plays the demodulated audio on the watch speaker and shows the
 frequency, an S-meter and a small waterfall.
 
-![WebRX, Radio, Tone](../img/radio.png)
+![Radio, WebRX, Tone](../img/radio.png)
 
 ## Setting up (once, from the phone)
 
@@ -14,7 +14,7 @@ frequency, an S-meter and a small waterfall.
    *Wi-Fi and servers*). Bluetooth pauses; the watch creates the Wi-Fi network
    **twatch-ultra-OTA** (same network and password as the firmware update).
 2. On the phone, join that network and open **http://192.168.4.1**.
-3. Enter up to **3 Wi-Fi networks** (in order of preference; visible networks are suggested)
+3. Enter up to **5 Wi-Fi networks** (in order of preference; visible networks are suggested)
    and up to **4 OpenWebRX servers** (optional name + address). Saved passwords are not shown;
    leave the field empty to keep them.
 4. **Save**: the watch restarts straight into WebRX.
@@ -41,7 +41,7 @@ authorities (Let's Encrypt and so on); self-signed certificates are refused.
 | Side button | screen off, **listening continues**; press again to come back |
 | Swipe → or ‹ | leave the app: listening stops, Bluetooth comes back |
 
-- Listening resumes at the **last volume used** (15 % the first time, or if it was left at 0).
+- Listening resumes at the **last volume used** (50 % the first time, or if it was left at 0).
 - This volume works *within* the watch's global volume (control center, pulled down from
   the top edge without leaving the app); in silent mode nothing plays.
 - **Squelch**: mutes the audio while the signal stays below the threshold (applied by the

@@ -21,7 +21,7 @@ ESP32-S3 avec flash externe de 16 Mo et PSRAM QSPI de 8 Mo, et un quartz externe
 | Ampli I2S MAX98357A | BCLK 9, WCLK 10, DOUT 11 |
 | Micro PDM | CLK 17, DATA 18 |
 | GNSS u-blox MIA-M10Q | TX 43 (ESP → GNSS), RX 44, PPS 13 |
-| Bouton BOOT | 0 (actif bas) ; le bouton latéral est la touche marche de l'AXP2101 |
+| Bouton BOOT | 0 (actif bas), utilisé par Voix et Talkie ; le bouton latéral est la touche marche de l'AXP2101 |
 
 **Expandeur XL9555** : alimentation du DRV2605 (6), alimentation de l'écran (7), reset du
 tactile (8), détection de la carte SD (10), commutateur d'antenne LoRa (11).
@@ -31,7 +31,7 @@ tactile (8), détection de la carte SD (10), commutateur d'antenne LoRa (11).
 | Rail | Alimente | Firmware |
 |---|---|---|
 | DCDC1 3,3 V | ESP32-S3 | toujours allumé, jamais touché |
-| ALDO1 3,3 V | carte SD | allumé par l'app GPS ; allumé pendant que la radio LoRa tourne (bus SPI partagé) |
+| ALDO1 3,3 V | carte SD | allumé tant qu'une carte est insérée, même au repos : couper l'alimentation sous une carte insérée peut en abîmer le contenu ; allumé aussi pendant que la radio LoRa tourne (bus SPI partagé) |
 | ALDO2 3,3 V | écran | allumé |
 | ALDO3 3,3 V | LoRa SX1262 | allumé seulement quand MeshCore tourne |
 | ALDO4 1,8 V | BHI260AP | allumé seulement si lever le poignet ou le compteur de pas est activé |
@@ -65,7 +65,7 @@ sur l'accu de 1100 mAh), il lui faut donc quelques heures. Le courant de charge 
   dessinée. À 80 MHz sur 4 lignes, une image pleine (≈400 Ko) part en 10 ms environ.
 - Pas de rétroéclairage : la luminosité est un registre du CO5300. Un pixel noir est éteint.
 - **Coins arrondis** : le rayon des coins de la dalle est d'environ 84 px
-  (`BOARD_LCD_CORNER_R`, à confirmer sur la montre). Les écrans gardent leur contenu dans une
+  (`BOARD_LCD_CORNER_R`) ; les cerclages du cadran *Pub*, un peu plus ronds, ont un rayon de 118 px, validé sur la montre. Les écrans gardent leur contenu dans une
   zone sûre à 25 px des côtés et 30 px du haut et du bas (`BOARD_SAFE_INSET_X/Y`) ; le cadran
   *Pub* et *Envol* occupent toute la dalle.
 
@@ -74,6 +74,10 @@ sur l'accu de 1100 mAh), il lui faut donc quelques heures. Le courant de charge 
 Registres sur 16 bits : lecture de 12 octets à `0xD000`, puis acquittement par `0xAB`.
 L'octet 6 doit valoir `0xAB`, le quartet bas de l'octet 0 vaut `0x06` pour « appuyé »,
 l'octet 5 donne le nombre de points. Reset par le XL9555.
+
+**Un doigt immobile n'est plus signalé** au bout d'environ une seconde : LVGL croit alors qu'il
+est levé. Un bouton à maintenir (Talkie) doit donc attendre 0,4 s avant de conclure au
+relâchement.
 
 ## Mouvement (BHI260AP)
 
@@ -118,7 +122,7 @@ se règle dans l'app.
 - **L'image complète à 0x0 efface la NVS** (appairages). Pour une mise à jour USB, écrivez
   l'application à `0x20000` avec `ota_data_initial.bin`.
 
-## À vérifier sur la montre
+## Mesures sur la montre
 
-Rayon des coins, orientation de la dalle, correspondance des coordonnées tactiles, délais du
-reset de la dalle, consommation réelle en veille.
+Écran éteint, Bluetooth et MeshCore actifs, carte insérée : environ 4,5 mA, soit autour de
+dix jours de veille avec l'accu de 1100 mAh (0.2.50, novembre 2026).

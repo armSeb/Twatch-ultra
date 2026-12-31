@@ -1,12 +1,19 @@
 # Talkie : talkie-walkie 2,4 GHz
 
+**Français** · [English](../en/talkie.md)
+
 L'app **Talkie** transforme la montre en talkie-walkie sur la radio Wi-Fi 2,4 GHz, sans box
 ni appairage. À l'ouverture elle **écoute** ; tant qu'on maintient **Parler** (ou le bouton
 **BOOT**, même écran éteint), elle émet la voix du micro.
 
+![Talkie : écoute, émission, réception](../img/talkie.png)
+
 - **Canal** : − / + choisit le canal Wi-Fi 1 à 13 (retenu). Les deux appareils doivent être
   sur le même canal.
 - **État** : *Écoute*, *Réception* (en vert, avec le signal en dBm) ou *Émission* (en rouge).
+- **Parler** : le doigt peut glisser hors du bouton sans couper ; l'émission s'arrête environ
+  0,4 s après l'avoir levé. Parler à 10 ou 20 cm de la montre : le gain du micro s'adapte tout
+  seul.
 - Écran éteint, l'écoute continue ; le bouton du haut éteint l'écran au lieu de quitter.
   Quitter l'app coupe tout.
 
@@ -21,6 +28,18 @@ parle avec la montre. Un talkie PMR446 ou un téléphone ne l'entendent pas.
 
 Si le Wi-Fi de la montre est connecté à une box, le canal est celui de la box (affiché
 « Canal du Wi-Fi connecté ») : le pilote ne peut pas en changer pendant une connexion.
+
+## Essayer sans second talkie
+
+`tools/talkie-echo` est un petit firmware d'écho pour une carte ESP32-S3 ou ESP32-C3, sans micro
+ni haut-parleur : il garde ce qu'il reçoit (12 s au plus) et le renvoie 1 s après la fin. Son
+bouton BOOT passe au canal suivant.
+
+```bash
+cd tools/talkie-echo
+idf.py set-target esp32s3      # ou esp32c3
+idf.py build flash monitor
+```
 
 ## Énergie
 
