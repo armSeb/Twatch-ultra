@@ -9,14 +9,15 @@ synchronisée, plus quelques apps et jeux.
 
 C'est le portage de [twatch-idf](https://github.com/armSeb/twatch-idf) (T-Watch 2020 V1) sur
 le matériel de l'Ultra. Les apps qui dépendaient d'un matériel absent de l'Ultra
-(infrarouge, capture I/Q brute de l'ESP32 classique) n'ont pas été reprises.
+(infrarouge) n'ont pas été reprises ; l'app SDR, elle, a été
+refaite sur la radio Wi-Fi de l'ESP32-S3.
 
 Priorités, dans l'ordre : **stabilité**, **autonomie**, **finition**.
 
 ![cadrans](docs/img/faces.png)
 ![thèmes](docs/img/themes-apps.png)
 ![écrans](docs/img/screens.png)
-![apps et jeux](docs/img/apps.png)
+![lanceur, Chrono, Pas](docs/img/apps.png)
 ![MeshCore](docs/img/meshcore.png)
 
 *(rendus PC de l'interface réelle avec des données factices, découpés selon les coins
@@ -63,12 +64,19 @@ arrondis de la dalle)*
   rouvre), *Lampe*, *Pas*, **Analyseur Wi-Fi**, **WebRX** (écoute de vos récepteurs
   OpenWebRX / OpenWebRX+ par Wi-Fi sur le haut-parleur — [guide](docs/fr/webrx.md)),
   **Radio** (webradios : MP3, AAC/HE-AAC, listes de lecture, titres —
-  [guide](docs/fr/radio.md)), **Voix** (bouton BOOT, puis le nom d'une appli : elle s'ouvre ; noms appris avec votre voix, en français — [guide](docs/fr/voice.md)), **Magnéto** (enregistre le micro sur la carte SD en WAV, même
+  [guide](docs/fr/radio.md)), **Voix** (bouton BOOT, puis le nom d'une
+  appli : elle s'ouvre ; noms appris avec votre voix, dans la langue de votre choix —
+  [guide](docs/fr/voice.md)), **Talkie** (talkie-walkie 2,4 GHz en ESP-NOW, canaux 1 à 13,
+  compatible avec celui d'atomic14 pour ESP32 — [guide](docs/fr/talkie.md)), **SDR** (spectre et
+  waterfall de la bande 2,4 GHz, occupation des canaux Wi-Fi — [guide](docs/fr/sdr.md)), **Magnéto** (enregistre le micro sur la carte SD en WAV, même
   écran éteint, et relit — [guide](docs/fr/recorder.md)), **Modules** (musiques tracker .mod, .xm,
   .s3m et .it depuis la carte SD, avec visuels par canal, spectre et motif — [guide](docs/fr/modules.md)), **Tone** (tonalité d'accès aux relais), **Souris** (pavé
   tactile, télécommande de présentation et multimédia en Bluetooth —
   [guide](docs/fr/mouse.md)). Une app ouverte reste en place : l'écran s'éteint dessus et s'y
   rallume. Un petit cadre permet d'en ajouter une en un seul fichier.
+
+  ![Talkie : écoute, émission, réception](docs/img/talkie.png)
+  ![SDR : bande 2,4 GHz, zoom sur un canal, occupation des canaux](docs/img/sdr.png)
 - **Púca**, animal virtuel en 3D tiré du folklore irlandais, avec course, quêtes et garde-robe —
   [guide](docs/fr/puca.md).
 - **Démo « Tír na nÓg »**, une intro façon démoscène de 2 minutes calculée sur la montre —
@@ -85,7 +93,8 @@ arrondis de la dalle)*
   **MeshCore** (avec le nombre de non lus), batterie, réglages, et deux grands curseurs pour la
   luminosité et le **volume général**.
 - **Interface en français ou en anglais**, changée instantanément sans redémarrage.
-- **Mises à jour par Wi-Fi** depuis l'iPhone (la montre devient point d'accès), deux slots
+- **Mises à jour par Wi-Fi** : depuis l'iPhone ou un ordinateur (la montre devient point
+  d'accès), depuis le serveur web, ou directement depuis la dernière release GitHub. Deux slots
   de firmware avec retour automatique, et **retour à la version précédente** depuis la
   montre.
 - Appairage sécurisé (LE Secure Connections + code à 6 chiffres), reconnexion automatique.
@@ -117,8 +126,6 @@ arrondis de la dalle)*
 - Tous les périphériques que le firmware n'utilise pas (GNSS, NFC, LoRa, carte SD, ampli du
   haut-parleur) ont leur rail d'alimentation coupé.
 
-**En cours** : réception LoRa basse consommation.
-
 ---
 
 ## Gestes
@@ -135,7 +142,7 @@ arrondis de la dalle)*
 | Bouton, écran éteint | appui court | Réveil |
 | Bouton, hors du cadran | appui court | Retour au cadran (dans WebRX ou Radio en écoute : écran éteint, l'écoute continue) |
 | Bouton, sur le cadran | appui court | Écran éteint |
-| Bouton BOOT (bas gauche) | appui | **Voix** : dire le nom d'une appli pour l'ouvrir ([guide](docs/fr/voice.md)) |
+| Bouton BOOT (bas gauche) | appui | **Voix** : dire le nom d'une appli pour l'ouvrir ([guide](docs/fr/voice.md)) ; dans **Talkie** : maintenir pour parler |
 
 **Ne pas déranger** : les notifications ne vibrent pas, n'allument pas l'écran et attendent
 dans la liste ; les appels sonnent toujours. Une lune s'affiche sur le cadran.
@@ -268,6 +275,8 @@ Plus de détails : [compilation, flashage et tests](docs/fr/building.md).
 | Radio (webradios) | [docs/fr/radio.md](docs/fr/radio.md) | [docs/en/radio.md](docs/en/radio.md) |
 | Magnéto (enregistreur) | [docs/fr/recorder.md](docs/fr/recorder.md) | [docs/en/recorder.md](docs/en/recorder.md) |
 | Voix (lancer une appli par son nom) | [docs/fr/voice.md](docs/fr/voice.md) | [docs/en/voice.md](docs/en/voice.md) |
+| Talkie (talkie-walkie 2,4 GHz) | [docs/fr/talkie.md](docs/fr/talkie.md) | [docs/en/talkie.md](docs/en/talkie.md) |
+| SDR (spectre 2,4 GHz) | [docs/fr/sdr.md](docs/fr/sdr.md) | [docs/en/sdr.md](docs/en/sdr.md) |
 | Modules (lecteur de musiques tracker) | [docs/fr/modules.md](docs/fr/modules.md) | [docs/en/modules.md](docs/en/modules.md) |
 | Púca (animal virtuel) | [docs/fr/puca.md](docs/fr/puca.md) | [docs/en/puca.md](docs/en/puca.md) |
 | Démo « Tír na nÓg » | [docs/fr/demo.md](docs/fr/demo.md) | [docs/en/demo.md](docs/en/demo.md) |
@@ -304,6 +313,9 @@ Composants tiers et licences : [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
   et [XPowersLib](https://github.com/lewisxhe/XPowersLib) (Lewis He, LilyGo) : brochage,
   registres et séquences d'initialisation pris comme référence.
 - [MeshCore](https://github.com/meshcore-dev/MeshCore) (Scott Powell / rippleradios.com), firmware compagnon v1.19.0.
+- [esp32-walkie-talkie](https://github.com/atomic14/esp32-walkie-talkie) (atomic14) : format des
+  paquets du Talkie. [ESPARGOS](https://github.com/ESPARGOS) et esp-sdr : registres de capture I/Q
+  de l'ESP32-S3 pour la SDR. Aucun code repris.
 - API Bosch Sensortec BHI2xy et firmware du BHI260AP.
 - Décodeurs Helix MP3 et AAC en virgule fixe (RealNetworks, projet Helix DNA), tels
   qu'empaquetés par [ESP8266Audio](https://github.com/earlephilhower/ESP8266Audio)

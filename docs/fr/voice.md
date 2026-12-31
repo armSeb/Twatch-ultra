@@ -1,7 +1,12 @@
 # Voix : lancer une appli en disant son nom
 
+**Français** · [English](../en/voice.md)
+
 Appuyez sur le bouton **BOOT** (en bas à gauche), même écran éteint, dites le nom d'une
 appli : elle s'ouvre. On peut aussi ouvrir l'app **Voix** et toucher le gros micro.
+Exception : dans l'app [Talkie](talkie.md), BOOT sert à parler.
+
+![Voix : prête, à l'écoute, liste des noms](../img/voice.png)
 
 ## Apprendre les noms
 

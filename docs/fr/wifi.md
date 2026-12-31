@@ -16,8 +16,7 @@ Tout est **coupé par défaut**.
 - **Centre de contrôle** (glisser vers le bas depuis le cadran) : un toucher sur la tuile
   **Wi-Fi** ouvre le choix **Coupé / Client / Point d'accès**, avec l'état en dessous.
   Allumée, la tuile affiche le nom du réseau. Un **appui long** (ou la roue dentée du choix)
-  ouvre les réglages Wi-Fi. Les réglages de la montre sont sous la petite roue dentée, en haut
-  à droite.
+  ouvre les réglages Wi-Fi. La tuile **Réglages** ouvre les réglages de la montre.
 - **Réglages › Wi-Fi** : interrupteur, **Client / Point d'accès**, état de la connexion
   (réseau, adresse IP, signal), choix du réseau, puissance d'émission et coupure sur batterie
   faible.
@@ -63,6 +62,15 @@ En cas d'échec, la montre réessaie seule après 5 s, 10 s, 30 s, 1 min, 2 min 
 5 min. Pendant les longues attentes la radio Wi-Fi est coupée pour ménager la batterie. Le
 bouton **Réessayer** relance un essai tout de suite.
 
+### Analyseur Wi-Fi
+
+L'app **Wi-Fi** du lanceur liste les réseaux à portée (signal, canal, sécurité, largeur) et
+dessine l'occupation des canaux 2,4 GHz, avec le plus libre. Toucher un réseau ouvre sa fiche ;
+le bouton en haut à droite met les relevés en pause. Elle n'allume la radio que tant qu'elle est
+à l'écran.
+
+![Analyseur Wi-Fi : réseaux et canaux](../img/wifi-analyzer.png)
+
 ### Batterie et Bluetooth
 
 - **Coupure sous 30 %** (activée par défaut) : sur batterie, le Wi-Fi s'éteint quand la
@@ -102,7 +110,7 @@ La page propose quatre onglets, en français ou en anglais :
 | Onglet | Contenu |
 |---|---|
 | **État** | Version, batterie, Wi-Fi, MeshCore (nœud, radio, contacts, app connectée), carte SD, mémoire |
-| **Réglages** | Écran, notifications et son, réveil et mouvement, Bluetooth et MeshCore, Wi-Fi |
+| **Réglages** | Écran (thème et cadran compris), notifications et son, réveil et mouvement, Bluetooth et MeshCore, Wi-Fi |
 | **Mise à jour** | Envoi du fichier `twatch-ultra-x.y.z.bin`, lien vers les réseaux Wi-Fi, WebRX et radios |
 | **Fichiers** | Carte SD : parcourir, télécharger, envoyer, créer un dossier, supprimer |
 
@@ -116,7 +124,11 @@ L'onglet *Mise à jour* envoie le firmware sans arrêter MeshCore, qui continue 
 LoRa. Le Bluetooth est suspendu le temps de l'envoi, pour la vitesse, et revient si l'envoi échoue. La montre affiche la progression, vérifie l'image (puce ESP32-S3, projet
 T-Watch, empreinte SHA-256), l'installe dans l'emplacement libre puis redémarre. La même
 sécurité qu'avant s'applique : si la nouvelle version plante dans les 30 s, la montre revient
-à l'ancienne. Refus sous 30 % de batterie hors USB.
+à l'ancienne. Refus sous 15 % de batterie hors USB.
+
+La montre peut aussi se mettre à jour **toute seule depuis GitHub**, sans ordinateur :
+*Réglages › Mise à jour › Chercher sur GitHub* (voir le
+[README](../../README.fr.md#3-mettre-à-jour-par-wi-fi-sans-câble)).
 
 ### Fichiers de la carte SD
 

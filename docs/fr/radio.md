@@ -13,7 +13,7 @@ cours (métadonnées ICY) s'affiche quand la station le diffuse.
 
 Même page que pour WebRX : ouvrir **Radio** et toucher **Configurer** (plus tard : toucher
 *Radio · 1/4* en haut → *Wi-Fi et radios*). La montre crée le réseau **twatch-ultra-OTA** ; sur le
-téléphone, le rejoindre et ouvrir **http://192.168.4.1**. Saisir jusqu'à 3 réseaux Wi-Fi et
+téléphone, le rejoindre et ouvrir **http://192.168.4.1**. Saisir jusqu'à 5 réseaux Wi-Fi et
 jusqu'à **12 webradios** (nom facultatif + adresse du flux ; *+ Ajouter une radio* ouvre une
 ligne de plus), puis **Enregistrer** : la montre redémarre directement dans l'app.
 
@@ -36,7 +36,7 @@ pris en charge.
 | Bouton latéral | écran éteint, **l'écoute continue** ; un nouvel appui y revient |
 | Glisser → ou ‹ | quitter l'app : l'écoute s'arrête, le Bluetooth revient |
 
-- L'écoute reprend au **dernier volume utilisé** (15 % la première fois, ou s'il était resté à 0).
+- L'écoute reprend au **dernier volume utilisé** (50 % la première fois, ou s'il était resté à 0).
 - Ce volume agit *à l'intérieur* du volume général de la montre (centre de contrôle, tiré
   du bord haut sans quitter l'app) ; en mode silencieux, rien ne sort.
 - **Tonalité** (5 paliers, retenue) : *Neutre*, *Claire* (par défaut), *Voix*, *Douce*,

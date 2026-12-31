@@ -8,7 +8,7 @@ en Bluetooth pour lire et envoyer des messages, gérer contacts et canaux, et r�
 Le protocole est celui du firmware compagnon d'origine (v1.19.0) : l'app voit la montre comme
 n'importe quel appareil MeshCore.
 
-![App MeshCore : onglet Contacts, conversation de canal, onglet Radio](../img/meshcore.png)
+![App MeshCore : onglets Contacts, Canaux et Radio](../img/meshcore.png)
 
 ## Activation
 
@@ -20,7 +20,7 @@ n'importe quel appareil MeshCore.
    appairer.
 
 Le premier démarrage crée l'identité du nœud (clés) et l'enregistre sur la montre. Les
-contacts (350 au plus), les canaux (40 au plus) et les réglages radio sont stockés dans la
+contacts (500 au plus), les canaux (40 au plus) et les réglages radio sont stockés dans la
 partition `storage` et survivent aux redémarrages et aux mises à jour.
 
 ## Réglages radio
@@ -44,7 +44,8 @@ L'app **MeshCore** (la première de la liste) a trois onglets :
 - **Radio** : boutons **Annonce flood** (relayée par tout le réseau) et **Annonce locale**
   (0 saut), nom du nœud, fréquence, SF et puissance, état de l'app iPhone (connectée, à
   jour, ou nombre de messages qui l'attendent), compteurs radio (`TX` avec les ratés, `RX`
-  avec les abîmés, bruit de fond) et état de la carte SD.
+  avec les abîmés, bruit de fond), état de la carte SD, choix de l'antenne et du **gain en
+  réception** (*Normal* / *Renforcé*).
 
 Les listes mettent en tête les conversations qui ont des **non lus**, puis le canal
 **Public** (le canal de MeshCore à la clé connue de tous), puis suivent l'ordre
@@ -69,7 +70,7 @@ téléphone.
 En bas de chaque conversation, **Écrire** ouvre le clavier en plein écran. Il marche avec
 tout contact ou canal, même sans message.
 
-![Clavier AZERTY avec les accents d'un appui long, et clavier T9](../img/meshcore-compose.png)
+![Clavier AZERTY avec les accents d'un appui long, clavier T9, choix d'une lettre en T9](../img/meshcore-compose.png)
 
 - **Clavier complet** (AZERTY ou QWERTY, *Réglages › MeshCore*) : la touche retenue est celle
   sous le doigt **au lâcher**, montrée en grand au-dessus ; on peut donc glisser pour
@@ -110,7 +111,7 @@ Une région (*scope*) limite l'inondation d'un message aux répéteurs qui la co
 nœud ne garde que sa région **par défaut** ; la liste des régions et le choix par canal de
 l'app iPhone restent dans l'app. La montre a donc les siens :
 
-![Liste des régions, région d'un canal dans l'en-tête, choix de la région](../img/meshcore-regions.png)
+![Liste des régions, choix de la région d'un canal](../img/meshcore-regions.png)
 
 - **Onglet Radio › Régions** : la liste. **Ajouter une région** ouvre le clavier (sans
   majuscule automatique ; le nom s'écrit sans #, comme « bzh »). La corbeille la retire.
@@ -224,4 +225,4 @@ alimentées tirent le bus vers le bas et la radio ne répond plus (détails dans
 
 ## Pas encore
 
-Saisie prédictive en T9, réception basse consommation.
+Saisie prédictive en T9.

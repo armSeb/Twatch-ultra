@@ -47,7 +47,12 @@ typedef struct app_s {
   Keep the top ~48 px free of drag gestures of your own; taps there still reach the app.
 - Sound: go through `sound.h`. The global volume and silent mode apply to every stream and
   beep; give your own level as the stream gain. `sound_muted()` lets you skip powering the
-  amplifier at all.
+  amplifier at all. For responsive effects, `sound_stream_open_low()` opens a stream with only
+  16 ms of buffer.
+- Hold buttons: the touch controller stops reporting a finger that stays still. Wait about 0.4 s
+  after `LV_EVENT_RELEASED` before stopping (see `app_talkie.c`).
+- Do not write to the internal flash during a touch, an animation, a sound or a transmission:
+  both cores freeze while it erases (see `mc_flash_ok()`).
 
 ### Building blocks (`ui_kit.h`)
 
@@ -56,7 +61,8 @@ Palette of the active theme (`g_ui_pal`, changes with the theme): `C_BG`, `C_FG`
 (text on the accent), plus `C_OK`, `C_WARN`, `C_BAD`. Never hardcode an accent colour: the app
 must follow the Pub, Retro and Digital themes. `ui_bg(obj, y, h)` for an opaque panel (the
 theme's dithered gradient, never a plain `C_BG` fill), `ui_card()` for a card,
-`ui_acc_fill()` for a toggle button;
+`ui_acc_fill()` for a toggle button. Every screen already has the theme background: for a plain
+full-screen colour, call `ui_bg_solid(obj, color)` (changing `bg_color` is not enough);
 icons `SYM_*`; `ui_label`, `ui_button`, `ui_container`, `ui_segmented`, `ui_header`,
 `ui_toast`, `ui_bubble` (lets gestures reach the screen through a child object).
 
@@ -98,7 +104,7 @@ and the English translation of `"Compteur"` in `main/i18n.c`.
 
 Bundled apps worth reading: `app_chrono.c` (model/view, `busy`), `app_timer.c` (`esp_timer`
 alarm with the screen off, `on_event`), `app_lamp.c` (brightness on show/hide),
-`app_tvoff.c` (work in a separate task, progress).
+`app_talkie.c` (work in a separate task, listening with the screen off).
 
 ## Translating
 

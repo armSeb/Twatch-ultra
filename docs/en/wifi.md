@@ -15,7 +15,7 @@ meshterm. Everything is **off by default**.
 - **Control center** (swipe down from the watch face): a tap on the **Wi-Fi** tile opens the
   **Off / Client / Hotspot** choice, with the state below. When on, the tile shows the
   network name. A **long press** (or the gear of the choice) opens the Wi-Fi settings. The
-  watch settings sit under the small gear, top right.
+  **Settings** tile opens the watch settings.
 - **Settings › Wi-Fi**: switch, **Client / Hotspot**, connection state (network, IP address,
   signal), network choice, transmit power and low-battery cut.
 
@@ -56,6 +56,15 @@ To add, edit or reorder networks:
 
 On failure the watch retries by itself after 5 s, 10 s, 30 s, 1 min, 2 min, then every 5 min.
 During long waits the Wi-Fi radio is off to save battery. **Retry** tries again right away.
+
+### Wi-Fi analyzer
+
+The launcher's **Wi-Fi** app lists the networks in range (signal, channel, security, width) and
+draws the occupancy of the 2.4 GHz channels, with the freest one. Tapping a network opens its
+sheet; the button at the top right pauses the scans. It only turns the radio on while it is on
+screen.
+
+![Wi-Fi analyzer: networks and channels](../img/wifi-analyzer.png)
 
 ### Battery and Bluetooth
 
@@ -107,8 +116,11 @@ The page has four tabs, in French or English:
 The *Update* tab uploads the firmware without stopping MeshCore, which keeps receiving over
 LoRa. Bluetooth is paused during the upload, for speed, and comes back if it fails. The watch shows progress, checks the image (ESP32-S3 chip, T-Watch project,
 SHA-256 hash), installs it in the free slot and restarts. The same safety net applies: if the
-new version crashes within 30 s, the watch goes back to the old one. Refused below 30 %
+new version crashes within 30 s, the watch goes back to the old one. Refused below 15 %
 battery when not on USB.
+
+The watch can also update **itself from GitHub**, without a computer: *Settings › Update ›
+Check GitHub* (see the [README](../../README.md#3-update-over-wi-fi-no-cable)).
 
 ### SD card files
 

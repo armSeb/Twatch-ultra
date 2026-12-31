@@ -13,7 +13,7 @@ is shown when the station sends it.
 
 Same page as WebRX: open **Radio** and tap **Set up** (later: tap *Radio · 1/4* at the top →
 *Wi-Fi and radios*). The watch creates the **twatch-ultra-OTA** network; join it on the phone and
-open **http://192.168.4.1**. Enter up to 3 Wi-Fi networks and up to **12 web radios**
+open **http://192.168.4.1**. Enter up to 5 Wi-Fi networks and up to **12 web radios**
 (optional name + stream address; *+ Add a radio* opens one more row), then **Save**: the
 watch restarts straight into the app.
 
@@ -36,7 +36,7 @@ supported.
 | Side button | screen off, **playback continues**; press again to come back |
 | Swipe → or ‹ | leave the app: playback stops, Bluetooth comes back |
 
-- Playback resumes at the **last volume used** (15 % the first time, or if it was left at 0).
+- Playback resumes at the **last volume used** (50 % the first time, or if it was left at 0).
 - This volume works *within* the watch's global volume (control center, pulled down from
   the top edge without leaving the app); in silent mode nothing plays.
 - **Tone** (5 steps, remembered): *Flat*, *Bright* (default), *Voice*, *Soft*, *Muffled* —

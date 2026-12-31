@@ -6,7 +6,7 @@ WebRX relie la montre à l'un de tes récepteurs **OpenWebRX** ou **OpenWebRX+**
 (`https://` ou `http://`), joue l'audio démodulé sur le haut-parleur de la montre et affiche la
 fréquence, un S-mètre et une petite waterfall.
 
-![WebRX, Radio, Tone](../img/radio.png)
+![Radio, WebRX, Tone](../img/radio.png)
 
 ## Réglages (une fois, depuis le téléphone)
 
@@ -14,7 +14,7 @@ fréquence, un S-mètre et une petite waterfall.
    profil en haut → *Wi-Fi et serveur*). Le Bluetooth se met en pause ; la montre crée le
    réseau Wi-Fi **twatch-ultra-OTA** (même réseau et même mot de passe que pour la mise à jour).
 2. Sur le téléphone, rejoindre ce réseau et ouvrir **http://192.168.4.1**.
-3. Saisir jusqu'à **3 réseaux Wi-Fi** (par ordre de préférence ; les réseaux visibles sont
+3. Saisir jusqu'à **5 réseaux Wi-Fi** (par ordre de préférence ; les réseaux visibles sont
    proposés) et jusqu'à **4 serveurs OpenWebRX** (nom facultatif + adresse). Les mots de passe
    enregistrés ne sont pas affichés : laisser le champ vide pour les garder.
 4. **Enregistrer** : la montre redémarre directement dans WebRX.
@@ -41,7 +41,7 @@ autorités publiques habituelles (Let's Encrypt, etc.) ; un certificat auto-sign
 | Bouton latéral | écran éteint, **l'écoute continue** ; un nouvel appui y revient |
 | Glisser → ou ‹ | quitter l'app : l'écoute s'arrête, le Bluetooth revient |
 
-- L'écoute reprend au **dernier volume utilisé** (15 % la première fois, ou s'il était resté à 0).
+- L'écoute reprend au **dernier volume utilisé** (50 % la première fois, ou s'il était resté à 0).
 - Ce volume agit *à l'intérieur* du volume général de la montre (centre de contrôle, tiré
   du bord haut sans quitter l'app) ; en mode silencieux, rien ne sort.
 - **Squelch** : coupe le son tant que le signal reste sous le seuil (appliqué par le serveur).

@@ -1,7 +1,12 @@
 # Voice: launch an app by saying its name
 
+[Français](../fr/voice.md) · **English**
+
 Press the **BOOT** button (bottom left), even with the screen off, and say an app's name: it
 opens. You can also open the **Voice** app and tap the big microphone.
+Exception: in the [Talkie](talkie.md) app, BOOT is the talk button.
+
+![Voice: ready, listening, list of names](../img/voice.png)
 
 ## Teaching the names
 

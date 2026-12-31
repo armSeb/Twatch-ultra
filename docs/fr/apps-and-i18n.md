@@ -47,7 +47,12 @@ typedef struct app_s {
   mettre de glissé propre à l'app dans les ~48 px du haut ; les touchers y arrivent toujours.
 - Son : passer par `sound.h`. Le volume général et le mode silencieux s'appliquent à tous
   les flux et bips ; donner son propre niveau comme gain du flux. `sound_muted()` permet de
-  ne pas allumer l'ampli du tout.
+  ne pas allumer l'ampli du tout. Pour des bruitages réactifs, `sound_stream_open_low()` ouvre un
+  flux à réserve de 16 ms seulement.
+- Bouton à maintenir : le tactile cesse de signaler un doigt immobile. Attendre environ 0,4 s
+  après `LV_EVENT_RELEASED` avant d'arrêter (voir `app_talkie.c`).
+- Ne pas écrire en flash interne pendant un toucher, une animation, un son ou une émission : les
+  deux cœurs se figent pendant l'effacement (voir `mc_flash_ok()`).
 
 ### Briques (`ui_kit.h`)
 
@@ -56,7 +61,8 @@ Palette du thème actif (`g_ui_pal`, changée avec le thème) : `C_BG`, `C_FG`, 
 `C_ON_ACC` (texte sur l'accent), plus `C_OK`, `C_WARN`, `C_BAD`. Ne jamais écrire une couleur
 d'accent en dur : l'app doit suivre les thèmes Pub, Rétro et Digital. `ui_bg(obj, y, h)` pour
 un panneau opaque (dégradé tramé du thème, jamais un aplat `C_BG`), `ui_card()` pour une
-carte, `ui_acc_fill()` pour un bouton à bascule ;
+carte, `ui_acc_fill()` pour un bouton à bascule. Chaque écran a déjà le fond du thème : pour une
+couleur unie plein écran, appeler `ui_bg_solid(obj, couleur)` (changer `bg_color` ne suffit pas) ;
 icônes `SYM_*` ; `ui_label`, `ui_button`, `ui_container`, `ui_segmented`, `ui_header`,
 `ui_toast`, `ui_bubble` (laisse les gestes atteindre l'écran à travers un objet enfant).
 
@@ -98,7 +104,7 @@ Puis dans `main/apps.c` : `extern const app_t app_counter;` et `&app_counter,` d
 
 Apps livrées à lire : `app_chrono.c` (modèle/vue, `busy`), `app_timer.c` (alarme
 `esp_timer` écran éteint, `on_event`), `app_lamp.c` (luminosité à l'ouverture et à la
-fermeture), `app_tvoff.c` (travail dans une tâche séparée, progression).
+fermeture), `app_talkie.c` (travail dans une tâche séparée, écoute écran éteint).
 
 ## Traduire
 

@@ -8,8 +8,6 @@ int nvs_close(){return 0;} int nvs_commit(){return 0;}
 int nvs_get_blob(){return -1;} int nvs_get_i16(){return -1;} int nvs_get_u8(){return -1;} int nvs_get_u16(){return -1;} int nvs_get_u32(){return -1;} int nvs_get_i32(){return -1;} int nvs_get_str(){return -1;}
 int nvs_set_blob(){return 0;} int nvs_set_i16(){return 0;} int nvs_set_u8(){return 0;}
 int mbedtls_sha256(){return 0;} size_t heap_caps_get_total_size(){return 8u<<20;} int esp_ota_mark_app_valid_cancel_rollback(){return 0;}
-const app_t app_wifi = { .name="Wi-Fi", .icon=SYM_WIFI, .color=0x06B6D4 };
-const app_t app_tone = { .name="Tone", .icon=LV_SYMBOL_BELL, .color=0xEC4899 };
 #include "meshcore/mc_port.h"
 #include "meshcore/mc_region.h"
 #include "power.h"
@@ -53,13 +51,12 @@ bool sd_mounted(void){ return true; }
 int sim_sd_state = SD_MOUNTED;      /* le script passe à SD_FAILED pour la fenêtre de réparation */
 void sd_get_info(sd_info_t *o){ memset(o,0,sizeof*o); o->state=sim_sd_state; o->total=1966080000ull; o->free=1530000000ull; snprintf(o->name,sizeof o->name,"SD02G"); }
 /* mise à jour : point d'accès simulé, activé par le script */
-const app_t app_sdr = { .name="SDR", .icon=SYM_WIFI, .color=0x22C55E };
 bool sim_ota;
-const esp_app_desc_t *esp_app_get_description(void){ static esp_app_desc_t d; strcpy(d.version, "0.14.2"); return &d; }
+const esp_app_desc_t *esp_app_get_description(void){ static esp_app_desc_t d; strcpy(d.version, "0.15.5"); return &d; }
 bool ota_active(void){ return sim_ota; }
 const char *ota_start(void){ sim_ota = true; return NULL; }
 const char *ota_ssid(void){ return "twatch-ultra-OTA"; }
 const char *ota_password(void){ return "48203917"; }
-const char *ota_other_version(void){ return "0.12.1"; }
-const char *ota_gh_latest(void){ return "0.13.0"; }
+const char *ota_other_version(void){ return "0.14.2"; }
+const char *ota_gh_latest(void){ return "0.16.0"; }
 const char *ota_gh_error(void){ return ""; }

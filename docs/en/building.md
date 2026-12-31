@@ -97,6 +97,10 @@ Runs, under AddressSanitizer and UBSan:
   (emoji kept, unsupported scripts dropped, overlong forms and surrogates rejected),
   notification store (dedup, sort, capacity);
 - the Púca model (growth, sleep, neglect, steps → shamrocks);
+- MeshCore: ed25519 signatures, base64 channel keys, UTF-8 cuts and conversation sorting;
+- GNSS: NMEA sentences (constellations, noise, cuts);
+- Maps: PNG decoder (needs Pillow) and PMTiles archives (needs the Python `pmtiles` package);
+  without them these two tests are skipped;
 - `check_i18n.py`: every `_()`/`N_()` string has an English translation with the same printf
   specifiers in the same order.
 
@@ -109,9 +113,20 @@ tools/capture/build.sh
 Builds the real UI code on the PC (`ui.c`, watch faces, apps, LVGL 9.2.2 cloned into
 `/tmp/twatch-capture`) with fake data, renders each screen in memory and recomposes the
 images in `docs/img/` (full-size screens, rounded panel corners). Driver functions are
-replaced automatically with empty ones; the demo data (MeshCore messages, SD card, battery)
-lives in `tools/capture/stubs_extra.c`, the script in `tools/capture/script.c`. Requirements:
-gcc, zlib, Python 3 with Pillow.
+replaced automatically with empty ones; the demo data lives in `tools/capture/stubs_extra.c`
+(MeshCore, SD card, battery) and `stubs_apps.c` / `apps_w.c` (apps), the scripts in `script.c`,
+`script_puca.c` and `script_apps.c`. `web.js` does the same for the web interface, in Chromium
+with fake answers. `ONLY=puca` or `ONLY=apps` redoes that part only. Only `maps.png` and
+`tiles.png` are not made here. Requirements: gcc, zlib, Python 3 with Pillow, Node with
+Playwright.
+
+## Other tools
+
+| Folder | Role |
+|---|---|
+| `tools/tuiles/` | offline map tiles ([guide](tiles.md)) |
+| `tools/puca3d/` | Púca models, scenes and sounds → `assets/puca.pak` ([guide](puca.md)) |
+| `tools/talkie-echo/` | echo firmware to try Talkie with an ESP32 board ([guide](talkie.md)) |
 
 ## Debugging
 

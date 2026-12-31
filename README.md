@@ -8,15 +8,15 @@ watch into a quiet, long-lasting iPhone companion: notifications, calls, now pla
 sync, plus a few apps and games.
 
 It is the port of [twatch-idf](https://github.com/armSeb/twatch-idf) (T-Watch 2020 V1) to
-the Ultra's hardware. The apps that needed hardware the Ultra does not have (infrared, the
-classic ESP32's raw I/Q capture) were left out.
+the Ultra's hardware. The apps that needed hardware the Ultra does not have (infrared) were
+left out; the SDR app was rebuilt on the ESP32-S3's Wi-Fi radio.
 
 Priorities, in order: **stability**, **battery life**, **finish**.
 
 ![watch faces](docs/img/faces.png)
 ![themes](docs/img/themes-apps.png)
 ![screens](docs/img/screens.png)
-![apps and games](docs/img/apps.png)
+![launcher, Stopwatch, Steps](docs/img/apps.png)
 ![MeshCore](docs/img/meshcore.png)
 
 *(PC renders of the real UI with sample data, French UI, cut to the panel's rounded
@@ -59,12 +59,17 @@ corners)*
   reopens), *Torch*, *Steps*, **Wi-Fi analyzer**, **WebRX** (listen to your OpenWebRX /
   OpenWebRX+ receivers over Wi-Fi on the watch speaker — [guide](docs/en/webrx.md)),
   **Radio** (web radios: MP3, AAC/HE-AAC, playlists, song titles — [guide](docs/en/radio.md)),
-  **Voice** (BOOT button, then an app's name opens it; names taught with your own voice, any language — [guide](docs/en/voice.md)), **Talkie** (2.4 GHz walkie-talkie over ESP-NOW, channels 1-13, compatible with atomic14's ESP32 walkie-talkie — [guide](docs/en/talkie.md)), **Recorder** (records the microphone to the SD card as WAV, even with the screen off, and plays
+  **Voice** (BOOT button, then an app's name opens it; names taught with your own voice, any language — [guide](docs/en/voice.md)), **Talkie** (2.4 GHz walkie-talkie over ESP-NOW, channels 1-13, compatible with atomic14's ESP32 walkie-talkie — [guide](docs/en/talkie.md)),
+  **SDR** (spectrum and waterfall of the 2.4 GHz band, Wi-Fi channel occupancy —
+  [guide](docs/en/sdr.md)), **Recorder** (records the microphone to the SD card as WAV, even with the screen off, and plays
   back — [guide](docs/en/recorder.md)), **Modules** (plays .mod, .xm, .s3m and .it tracker music
   from the SD card with per-channel, spectrum and pattern visuals — [guide](docs/en/modules.md)),
   **Tone** (repeater access tone), **Mouse** (Bluetooth touchpad, clicker and media remote —
   [guide](docs/en/mouse.md)). An open app stays put: the screen turns off on it and wakes
   back to it. A small app framework lets you add one in a single file.
+
+  ![Talkie: listening, transmitting, receiving](docs/img/talkie.png)
+  ![SDR: 2.4 GHz band, zoom on a channel, channel occupancy](docs/img/sdr.png)
 - **Púca**, a 3D virtual pet from Irish folklore, with a running game, quests and a wardrobe — [guide](docs/en/puca.md).
 - **Demo "Tír na nÓg"**, a 2-minute demoscene-style intro computed on the watch —
   [guide](docs/en/demo.md).
@@ -78,8 +83,8 @@ corners)*
   Bluetooth, Wi-Fi, **Do not disturb**, **Silent**, torch, now playing, **MeshCore** (with the
   unread count), battery, settings, and two large sliders for brightness and **global volume**.
 - **French or English UI**, switched instantly without a restart.
-- **Over-the-air updates** from the iPhone over Wi-Fi (the watch becomes an access point),
-  two firmware slots with automatic rollback, plus **going back to the previous version**
+- **Over-the-air updates**: from the iPhone or a computer (the watch becomes an access point),
+  from the web server, or straight from the latest GitHub release. Two firmware slots with automatic rollback, plus **going back to the previous version**
   from the watch.
 - Secure pairing (LE Secure Connections + 6-digit passkey), automatic reconnection.
 - **Energy screen**: battery gauge of the AXP2101, estimated average consumption, previous
@@ -109,8 +114,6 @@ corners)*
   [guide](docs/en/wifi.md).
 - Every peripheral the firmware does not use (GNSS, NFC, LoRa, SD card, speaker amplifier)
   has its power rail switched off.
-
-**In progress**: low-power LoRa receive.
 
 ---
 
@@ -261,6 +264,7 @@ More: [building, flashing and tests](docs/en/building.md).
 | Recorder (voice recorder) | [docs/en/recorder.md](docs/en/recorder.md) | [docs/fr/recorder.md](docs/fr/recorder.md) |
 | Voice (launch an app by name) | [docs/en/voice.md](docs/en/voice.md) | [docs/fr/voice.md](docs/fr/voice.md) |
 | Talkie (2.4 GHz walkie-talkie) | [docs/en/talkie.md](docs/en/talkie.md) | [docs/fr/talkie.md](docs/fr/talkie.md) |
+| SDR (2.4 GHz spectrum) | [docs/en/sdr.md](docs/en/sdr.md) | [docs/fr/sdr.md](docs/fr/sdr.md) |
 | Modules (tracker music player) | [docs/en/modules.md](docs/en/modules.md) | [docs/fr/modules.md](docs/fr/modules.md) |
 | Púca (virtual pet) | [docs/en/puca.md](docs/en/puca.md) | [docs/fr/puca.md](docs/fr/puca.md) |
 | Demo "Tír na nÓg" | [docs/en/demo.md](docs/en/demo.md) | [docs/fr/demo.md](docs/fr/demo.md) |
@@ -296,6 +300,9 @@ Third-party components and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_
   and [XPowersLib](https://github.com/lewisxhe/XPowersLib) (Lewis He, LilyGo): pinout,
   register maps and initialisation sequences used as reference.
 - [MeshCore](https://github.com/meshcore-dev/MeshCore) (Scott Powell / rippleradios.com), companion firmware v1.19.0.
+- [esp32-walkie-talkie](https://github.com/atomic14/esp32-walkie-talkie) (atomic14): packet
+  format of the Talkie app. [ESPARGOS](https://github.com/ESPARGOS) and esp-sdr: ESP32-S3 I/Q
+  capture registers for the SDR app. No code taken.
 - Bosch Sensortec BHI2xy Sensor API and BHI260AP firmware.
 - Helix MP3 and AAC fixed-point decoders (RealNetworks, Helix DNA project), as packaged by
   [ESP8266Audio](https://github.com/earlephilhower/ESP8266Audio) (Earle F. Philhower III).

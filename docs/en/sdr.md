@@ -1,9 +1,13 @@
 # SDR — 2.4 GHz spectrum
 
+[Français](../fr/sdr.md) · **English**
+
 The **SDR** app shows the spectrum and waterfall of the 2.4 GHz band (Wi-Fi,
 Bluetooth, microwave ovens, cameras…) from the raw I/Q samples of the
 ESP32-S3 Wi-Fi radio. It is an improved version of the T-Watch 2020 SDR app.
 Nothing is transmitted.
+
+![SDR: band, zoom on channel 6, channel occupancy](../img/sdr.png)
 
 ## SDR mode
 

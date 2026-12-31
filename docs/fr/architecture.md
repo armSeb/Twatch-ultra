@@ -65,12 +65,16 @@ sur un seul bus I2C.
   couche supérieure au lieu de changer d'écran ; la toucher ouvre le détail, qui ramène
   exactement à l'écran d'avant. Les appels prennent toujours tout l'écran et y ramènent
   ensuite.
-- **Analyseur Wi-Fi** (`app_wifi.c`) : le pilote Wi-Fi n'existe que tant que l'app est
-  visible écran allumé (`esp_wifi_init` dans `on_show`, `esp_wifi_deinit` dans `on_hide`) ;
-  chaque relève allume la radio, fait un balayage actif (~1,2 s) puis la coupe 4 s. Le BLE
-  reste connecté (coexistence logicielle).
+- **Analyseur Wi-Fi** (`app_wifi.c`) : l'app prend le Wi-Fi (`wifi_acquire`) tant qu'elle est
+  visible écran allumé ; chaque relève fait un balayage actif (~1,2 s) puis coupe la radio 4 s,
+  sauf si le Wi-Fi global est connecté. Le BLE reste connecté (coexistence logicielle).
+- **Gestionnaire Wi-Fi** (`wifi_mgr.c`) : un seul propriétaire du pilote. Chaque utilisateur
+  (réglage global, analyseur, WebRX, Radio, mise à jour, Talkie) déclare son besoin par
+  `wifi_acquire()` / `wifi_release()` ; le pilote et sa mémoire sont rendus quand plus personne
+  n'en a besoin. `netsvc.c` démarre et arrête avec lui le serveur web (`websrv.c`) et MeshCore en
+  TCP.
 - **WebRX** (`app_webrx.c`, `webrx.c`, `webrx_cfg.c`) : client OpenWebRX / OpenWebRX+ (guide :
-  [webrx.md](webrx.md)). Les réseaux Wi-Fi (jusqu'à 3) et les serveurs (jusqu'à 4, nom et
+  [webrx.md](webrx.md)). Les réseaux Wi-Fi (jusqu'à 5) et les serveurs (jusqu'à 4, nom et
   adresse ; état d'écoute retenu par serveur) se saisissent sur une page servie par la
   montre (`/webrx`, même point d'accès et même serveur web que la mise à jour ; la session se
   termine par un redémarrage qui rouvre l'app). `webrx.c` fait tourner une tâche sur le cœur 0 :
@@ -89,7 +93,7 @@ sur un seul bus I2C.
   charge d'une trame arrivent dans des segments TCP séparés, ce que fait `esp_transport_ws`. Les trames FFT donnent la mini-waterfall, seulement écran allumé. Le
   CPU est plafonné à 160 MHz (80 MHz écran éteint) tant que la radio tourne, et le Bluetooth
   n'est suspendu que si le pilote Wi-Fi manque de RAM interne. La partie station Wi-Fi
-  (recherche, réseaux connus, raisons d'échec, repli Bluetooth) est dans `wifi_sta.c`, le filtre
+  (recherche, réseaux connus, raisons d'échec, repli Bluetooth) est dans `wifi_mgr.c`, le filtre
   de tonalité à 5 paliers dans `audio_fx.c` ; les deux servent aussi à Radio.
 - **Radio** (`app_radio.c`, `radio.c` ; stations dans `webrx_cfg.c`, guide :
   [radio.md](radio.md)) : lecteur de webradios. Jusqu'à 12 stations (nom, adresse) se saisissent
@@ -122,6 +126,21 @@ sur un seul bus I2C.
   (≈ 750 Ko, embarqué dans le firmware, décompressé en PSRAM à l'ouverture, rendu à la
   fermeture). Les effets (`sounds.py`, ADPCM 24 kHz lu en flash) sont mélangés sur six voix par une
   tâche prioritaire sur l'affichage, dans un flux à réserve de 16 ms (`sound_stream_open_low`).
+- **Talkie** (`app_talkie.c`, `talkie.h`, guide : [talkie.md](talkie.md)) : ESP-NOW en diffusion,
+  sans connexion. Une tâche haute priorité (cœur 1) lit le micro PDM, applique filtre et gain
+  automatique, et envoie des paquets de 250 échantillons 8 bits (un toutes les 15,6 ms) ; file
+  ESP-NOW pleine, elle réessaie pendant 8 ms. À la réception, les paquets passent par un anneau
+  en PSRAM puis l'ampli. L'app prend la radio seule (`WIFI_HOLD_TALK`) et la coexistence donne la
+  priorité au Wi-Fi. BOOT est offert au Talkie avant la Voix (`talkie_boot_ptt()`).
+- **SDR** (`app_sdr.c`, `sdr_rx.c`, `sdr_mode.c`, guide : [sdr.md](sdr.md)) : la radio Wi-Fi de
+  l'ESP32-S3 écrit ses échantillons I/Q bruts à 40 Méch/s dans un banc fixe de 64 Ko
+  (`0x3FCD0000`). Ce banc est réservé à l'édition des liens et rendu au tas au démarrage en mode
+  normal ; ouvrir l'app redémarre donc en mode SDR (drapeau en mémoire RTC), sans BLE ni Wi-Fi
+  global, avec un pilote Wi-Fi au plus léger. Captures de 8192 échantillons, FFT de 256 points
+  pour la bande et 1024 pour le zoom (cases de 39 kHz), 400 colonnes à l'écran. Un plantage
+  ramène au mode normal.
+- **Voix** (`app_voice.c`, `voice.c`, guide : [voice.md](voice.md)) : coefficients MFCC et
+  alignement temporel (DTW) contre les exemples de l'utilisateur, sans modèle ni réseau.
 - **Souris** (`app_mouse.c`, `ble_hid.c`, guide : [mouse.md](mouse.md)) : HID over GATT.
   `ble_set_hid_mode()` puis `ble_start()` redémarrent NimBLE avec une autre identité (adresse
   statique dérivée autrement de la MAC, nom, apparence 0x03C2), les services HID (rapports
@@ -243,7 +262,7 @@ désactivés : le rail est coupé et le capteur ne consomme rien.
   tiré une fois et gardé en NVS), un petit serveur DNS qui répond 192.168.4.1 à tout, et un
   serveur HTTP. Les sondes de connectivité Apple et Android reçoivent une réponse « succès »
   pour que le téléphone reste sur le réseau.
-- L'envoi est écrit au fil de l'eau par blocs de 4 Ko dans l'emplacement inactif (5 Mo chacun). Le
+- L'envoi est écrit au fil de l'eau par blocs dans l'emplacement inactif (5 Mo chacun). Le
   premier bloc est vérifié (en-tête d'image ESP32-S3 et descripteur d'application au nom
   `twatch_ultra`), l'image complète est vérifiée (SHA-256) avant activation. La partition des
   émojis ne fait pas partie de la mise à jour.
@@ -252,6 +271,11 @@ désactivés : le rail est coupé et le capteur ne consomme rien.
 - Annuler redémarre la montre (retour propre au Bluetooth). Pendant un envoi, le redémarrage
   est immédiat : arrêter le serveur HTTP attendrait la fin du gestionnaire, qui reçoit
   toujours.
+- **Depuis GitHub** (`ota_gh.c`) : une tâche à pile en PSRAM lit la dernière release sur
+  `api.github.com`, compare son étiquette à la version installée et télécharge
+  `twatch-ultra-app.bin` en HTTPS (paquet de racines d'ESP-IDF). L'écriture et les vérifications
+  sont celles de l'envoi local (`ota_img_*` dans `ota.c`). Le Bluetooth et MeshCore continuent.
+- Toute mise à jour est refusée sous 15 % de batterie hors USB.
 - *Revenir à la x.y.z* vérifie entièrement l'autre emplacement avant d'y démarrer.
 
 ## Fichiers sources
@@ -276,6 +300,19 @@ désactivés : le rail est coupé et le capteur ne consomme rien.
 | `main/wclock.c` | PCF85063 (UTC), fuseau, resynchronisation de l'horloge système |
 | `main/settings.c` | réglages en NVS |
 | `main/i18n.c` | table français → anglais |
-| `main/ota.c` | mise à jour Wi-Fi : point d'accès, page web, écriture OTA, validation, retour arrière |
+| `main/ota.c`, `ota_gh.c` | mise à jour : point d'accès, page web, écriture OTA, validation, retour arrière ; téléchargement depuis GitHub |
+| `main/wifi_mgr.c`, `netsvc.c`, `websrv.c`, `web/` | Wi-Fi global, services réseau, serveur web et sa page |
+| `main/meshcore/`, `sx1262.c`, `spi_bus.c` | MeshCore (portage, historique, régions, TCP), pilote LoRa, bus SPI partagé |
+| `main/mc_alert.c`, `compose.c` | carte d'alerte MeshCore, claviers de saisie |
+| `main/sdcard.c`, `sdlog.c`, `usb_msc.c` | carte SD (montage, réparation, formatage), journaux, partage USB |
+| `main/pmode.c`, `crashlog.c`, `boot_app.c` | modes d'énergie, rapport de plantage, app rouverte au démarrage |
+| `main/gnss.c`, `gnss_nmea.c` | GNSS u-blox et trames NMEA |
+| `main/maptiles.c`, `pmtiles.c`, `png_tile.c` | tuiles de l'app Cartes |
+| `main/webrx.c`, `radio.c`, `audio_fx.c`, `webrx_cfg.c` | moteurs WebRX et Radio, filtre de tonalité, réseaux et stations |
+| `main/recorder.c`, `voice.c`, `modplayer.c` | magnétophone, reconnaissance de la voix, lecteur de modules |
+| `main/sdr_mode.c`, `sdr_rx.c` | mode SDR, capture I/Q et FFT |
+| `main/face_bake.c`, `lv_mem_psram.c` | décors de cadran précalculés, mémoire LVGL en PSRAM |
 | `components/bhy2/` | API Bosch BHI2xy et firmware du BHI260AP (BSD-3-Clause) |
 | `components/helix_mp3/`, `helix_aac/` | décodeurs Helix pour Radio (RPSL / RCSL) |
+| `components/libxmp_lite/` | lecteur de musiques tracker pour Modules (MIT) |
+| `components/meshcore/` | firmware compagnon MeshCore v1.19.0 et son adaptation à ESP-IDF (MIT) |
