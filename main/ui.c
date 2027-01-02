@@ -1210,16 +1210,19 @@ static void motion_test_cb(lv_timer_t *t)
     motion_test_t m;
     if (!m_mot_lbl) return;
     if (!motion_test_read(&m)) { lv_label_set_text(m_mot_lbl, _("Capteur en veille")); return; }
+    if (!settings_get()->wrist_wake) { lv_label_set_text(m_mot_lbl, _("Active d'abord « Lever le poignet » en haut de la page.")); return; }
     motion_test(true);                                    /* capteur allumé depuis l'ouverture de la page */
     static uint32_t last;
     uint32_t sum = 0;
     for (int i = 0; i < MOTION_DET_N; i++) sum += m.det[i];
     if (sum > last) { power_vibrate(VIB_SHORT); lv_display_trigger_activity(NULL); }
     last = sum;
-    lv_label_set_text_fmt(m_mot_lbl, _("Poignet tourné : %lu\nRéveil : %lu\nCoup d'œil : %lu\nPrise en main : %lu\nBascule : %lu\n"
-                                       "Signaux : %lu\nX %d  Y %d  Z %d\nActif : %d  Erreur : %d\nÉcran éteint : %lu oui, %lu non"),
+    lv_label_set_text_fmt(m_mot_lbl, _("Poignet tourné : %lu\nRéveil : %lu\nCoup d'œil : %lu\nPrise : %lu  Bascule : %lu\n"
+                                       "Signaux : %lu\nX %d  Y %d  Z %d\nActif %d  Erreur %d  Bus %lu\n"
+                                       "Éteint : %lu signaux, %lu gestes\nAllumé %lu, refusé %lu"),
                           (unsigned long)m.det[0], (unsigned long)m.det[1], (unsigned long)m.det[2], (unsigned long)m.det[3],
                           (unsigned long)m.det[4], (unsigned long)m.irq, m.x, m.y, m.z, m.armed, m.err,
+                          (unsigned long)m.bus, (unsigned long)m.off_irq, (unsigned long)m.off_det,
                           (unsigned long)m.ok, (unsigned long)m.refused);
 }
 

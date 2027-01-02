@@ -49,6 +49,7 @@ void      motion_view_end(void);
 typedef struct {
     uint32_t det[MOTION_DET_N], irq;   /* depuis motion_test(true) */
     uint32_t ok, refused;              /* écran éteint, depuis le démarrage */
+    uint32_t off_irq, off_det, bus;    /* idem : signaux et gestes reçus ; erreurs I2C */
     int x, y, z;
     bool armed;                        /* le capteur dit le détecteur principal actif */
     uint8_t err;                       /* registre d'erreur du BHI260AP */

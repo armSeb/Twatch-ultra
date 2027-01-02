@@ -31,6 +31,7 @@ static void apps_script(void)
     go(SCR_MEDIA); sim_run(300); sim_shot("app-media"); go(SCR_WATCH);
     go(SCR_LAUNCHER); drag(205, 420, 60); sim_shot("app-grille2"); go(SCR_WATCH);
     app_shot(&app_steps, "app-pas"); drag(205, 420, 60); sim_shot("app-pas2"); leave();
+    st->wrist_wake = true;
     go(SCR_SET_MOTION); sim_run(300); sim_shot("set-mouvement"); drag(205, 420, 60); sim_shot("set-mouvement2"); drag(205, 420, 60); sim_shot("set-mouvement3"); go(SCR_WATCH);
     app_shot(&app_timer, "app-minuteur"); leave();
     app_open(&app_chrono); sim_run(500); tap(293, 420); sim_run(83000); tap(117, 420); sim_run(41000); sim_shot("app-chrono"); leave();

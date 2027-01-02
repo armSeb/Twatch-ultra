@@ -544,10 +544,13 @@ static const tr_t EN[] = {
     { "Activité", "Activity" },
     { "Marche, course, vélo…", "Walk, run, bike…" },
     { "TEST DES GESTES", "GESTURE TEST" },
-    { "Poignet tourné : %lu\nRéveil : %lu\nCoup d'œil : %lu\nPrise en main : %lu\nBascule : %lu\n"
-      "Signaux : %lu\nX %d  Y %d  Z %d\nActif : %d  Erreur : %d\nÉcran éteint : %lu oui, %lu non",
-      "Wrist tilt: %lu\nWake: %lu\nGlance: %lu\nPick up: %lu\nTilt: %lu\n"
-      "Signals: %lu\nX %d  Y %d  Z %d\nActive: %d  Error: %d\nScreen off: %lu yes, %lu no" },
+    { "Poignet tourné : %lu\nRéveil : %lu\nCoup d'œil : %lu\nPrise : %lu  Bascule : %lu\n"
+      "Signaux : %lu\nX %d  Y %d  Z %d\nActif %d  Erreur %d  Bus %lu\n"
+      "Éteint : %lu signaux, %lu gestes\nAllumé %lu, refusé %lu",
+      "Wrist tilt: %lu\nWake: %lu\nGlance: %lu\nPick up: %lu  Tilt: %lu\n"
+      "Signals: %lu\nX %d  Y %d  Z %d\nActive %d  Error %d  Bus %lu\n"
+      "Off: %lu signals, %lu gestures\nWoken %lu, refused %lu" },
+    { "Active d'abord « Lever le poignet » en haut de la page.", "First turn on \"Raise to wake\" at the top of the page." },
     { "ACTIVITÉ DU JOUR", "ACTIVITY TODAY" },
     { "Marche", "Walk" },
     { "Course", "Run" },

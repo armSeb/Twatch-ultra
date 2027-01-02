@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.16.3 — 2027-01-02
+
+- Motion sensor: the I2C bus goes back to 400 kHz once the sensor's firmware is loaded, as LilyGoLib
+  does. It stayed at 1 MHz, and the error register read random values on the watch.
+- The wrist detector is checked, and armed again if needed, each time the screen turns off.
+- Gesture test: counts what arrives with the screen off, and bus errors.
+
 ## 0.16.2 — 2027-01-02
 
 - Raise to wake: two more of the sensor's gesture detectors (wake, glance) can light the screen, each

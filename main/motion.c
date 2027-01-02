@@ -11,6 +11,7 @@
 #include "pmode.h"
 #include "wclock.h"
 #include "app_events.h"
+#include "display.h"
 #include "ble.h"
 #include "nvs.h"
 #include "esp_log.h"
@@ -30,7 +31,8 @@ extern const uint8_t bhi_fw_end[]   asm("_binary_BHI260AP_fw_end");
 
 #define SAVE_PERIOD_US (15LL * 60 * 1000000)
 #define READ_CACHE_US  (2LL * 1000000)
-#define I2C_FAST_HZ    1000000      /* chargement du firmware (~100 Ko) en ~1 s */
+#define I2C_FAST_HZ    1000000      /* chargement du firmware (~100 Ko) en ~1 s, puis BOARD_I2C_HZ :
+                                     * comme LilyGoLib ; à 1 MHz ensuite, registres lus faux */
 #define RW_LEN         240          /* morceaux I2C (pilote Bosch) */
 
 static i2c_master_dev_handle_t s_i2c;
@@ -55,6 +57,7 @@ static const uint8_t DET[MOTION_DET_N] = {
 static uint8_t s_det_avail, s_det_on;           /* masques : présents, actifs */
 static uint8_t s_det_fired, s_det_seen;         /* à réarmer, vus depuis motion_on_irq */
 static uint32_t s_det_cnt[MOTION_DET_N], s_irq_cnt;
+static uint32_t s_off_irq, s_off_det, s_bus_err; /* écran éteint ; erreurs I2C */
 static bool s_parked, s_test;
 static uint8_t s_refused;
 static uint32_t s_cnt_ok, s_cnt_no;
@@ -88,7 +91,9 @@ static bool s_acc_new;
 /* ------------------------------------------------------------------ */
 static int8_t bus_read(uint8_t reg, uint8_t *d, uint32_t len, void *p)
 {
-    return i2c_master_transmit_receive(s_i2c, &reg, 1, d, len, 200) == ESP_OK ? 0 : -1;
+    if (i2c_master_transmit_receive(s_i2c, &reg, 1, d, len, 200) == ESP_OK) return 0;
+    s_bus_err++;
+    return -1;
 }
 
 static int8_t bus_write(uint8_t reg, const uint8_t *d, uint32_t len, void *p)
@@ -97,7 +102,9 @@ static int8_t bus_write(uint8_t reg, const uint8_t *d, uint32_t len, void *p)
         { .write_buffer = &reg, .buffer_size = 1 },
         { .write_buffer = (uint8_t *)d, .buffer_size = len },
     };
-    return i2c_master_multi_buffer_transmit(s_i2c, b, 2, 200) == ESP_OK ? 0 : -1;
+    if (i2c_master_multi_buffer_transmit(s_i2c, b, 2, 200) == ESP_OK) return 0;
+    s_bus_err++;
+    return -1;
 }
 
 static void bus_delay(uint32_t us, void *p)
@@ -145,6 +152,12 @@ static void det_arm(uint8_t m)
 {
     for (int i = 0; i < MOTION_DET_N; i++)
         if (m >> i & 1) bhy2_set_virt_sensor_cfg(DET[i], 1.0f, 0, &s_dev);
+}
+
+static bool det_armed(void)
+{
+    struct bhy2_virt_sensor_conf c = { 0 };
+    return bhy2_get_virt_sensor_cfg(DET[0], &c, &s_dev) == BHY2_OK && c.sample_rate > 0;
 }
 
 /* active ou coupe ce qui a changé */
@@ -377,7 +390,8 @@ static bool boot(void)
     }
     /* IRQ : niveau haut, push-pull, FIFO de réveil seule (le geste) ; le
      * compteur de pas s'accumule dans la FIFO normale, lue à la demande */
-    bhy2_set_host_interrupt_ctrl(BHY2_ICTL_DISABLE_STATUS_FIFO | BHY2_ICTL_DISABLE_DEBUG |
+    /* défauts masqués aussi : ils tiendraient la ligne haute sans FIFO à lire */
+    bhy2_set_host_interrupt_ctrl(BHY2_ICTL_DISABLE_STATUS_FIFO | BHY2_ICTL_DISABLE_DEBUG | BHY2_ICTL_DISABLE_FAULT |
                                  BHY2_ICTL_DISABLE_FIFO_NW, &s_dev);
     bhy2_set_host_intf_ctrl(0, &s_dev);
     bhy2_get_boot_status(&st, &s_dev);
@@ -391,6 +405,15 @@ static bool boot(void)
         ble_diag("BHI fw e%d", r);
         return false;
     }
+    i2c_master_bus_rm_device(s_i2c);            /* firmware chargé : vitesse normale */
+    s_i2c = NULL;
+    if (i2c_bus_add(BOARD_BHI260_ADDR, 0, &s_i2c) != ESP_OK) {
+        s_i2c = NULL;
+        ESP_LOGE(TAG, "BHI260AP perdu");
+        return false;
+    }
+    uint8_t clr = BHY2_CHIP_CTRL_CLR_ERR_REG;
+    bhy2_set_regs(BHY2_REG_CHIP_CTRL, &clr, 1, &s_dev);
     bhy2_update_virtual_sensor_list(&s_dev);
     /* Ultra : puce tournée de 180° autour de Z (LilyGoLib,
      * TOP_LAYER_BOTTOM_RIGHT_CORNER). Le geste de poignet de Bosch dépend de
@@ -477,6 +500,7 @@ int motion_on_irq(void)
     fifo_poll();                                /* lit les FIFO, libère la ligne */
     uint8_t seen = s_det_seen;                  /* y compris lu entre-temps par un autre relevé */
     s_det_seen = 0;
+    if (!display_is_on()) { s_off_irq++; if (seen) s_off_det++; }
     if (s_isr) gpio_intr_enable(BOARD_SENSOR_INT);
     if (!s_wrist) return 0;
     return seen & DET_MAIN ? 1 : seen & DET_EXTRA ? 2 : 0;
@@ -559,7 +583,16 @@ void motion_view_end(void)
     if (!s_view) return;
     s_view = false;
     acc_rate();
-    if (s_booted) { fifo_poll(); det_arm(s_det_on); }
+    if (s_booted) {
+        fifo_poll();
+        det_arm(s_det_on);
+        /* l'écran s'éteint : le détecteur principal doit vraiment être actif */
+        for (int i = 0; i < 2 && (s_det_on & DET_MAIN) && !det_armed(); i++) {
+            ESP_LOGW(TAG, "détecteur non actif, réarmé");
+            det_arm(s_det_on);
+        }
+        if (s_isr) gpio_intr_enable(BOARD_SENSOR_INT);   /* au cas où un événement se serait perdu */
+    }
     s_det_seen = 0;                             /* gestes faits écran allumé : oubliés */
 }
 
@@ -588,9 +621,10 @@ bool motion_test_read(motion_test_t *t)
     t->ok = s_cnt_ok;
     t->refused = s_cnt_no;
     t->x = s_acc.x / 4; t->y = s_acc.y / 4; t->z = s_acc.z / 4;
-    struct bhy2_virt_sensor_conf c = { 0 };
-    bhy2_get_virt_sensor_cfg(DET[0], &c, &s_dev);
-    t->armed = c.sample_rate > 0;
+    t->off_irq = s_off_irq;
+    t->off_det = s_off_det;
+    t->bus = s_bus_err;
+    t->armed = det_armed();
     bhy2_get_error_value(&t->err, &s_dev);
     return true;
 }
