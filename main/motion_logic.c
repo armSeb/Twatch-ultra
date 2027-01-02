@@ -13,6 +13,20 @@ bool pose_step(pose_t *p, const pose_conf_t *c, int x, int y, int z, int64_t t)
     return t - p->t0 >= c->hold_ms;
 }
 
+int face_learn(int votes, int z)
+{
+    if (z > 700 && votes < 8) return votes + 1;
+    if (z < -700 && votes > -8) return votes - 1;
+    return votes;
+}
+
+int face_z(int votes, int z)
+{
+    if (votes >= FACE_KNOWN) return z;
+    if (votes <= -FACE_KNOWN) return -z;
+    return z < 0 ? -z : z;
+}
+
 #define VIEW_UP     500       /* regardée : moins de ~60° de l'horizontale */
 #define VIEW_UP_MS  400
 #define VIEW_LOW    260       /* baissée : plus de ~75° */

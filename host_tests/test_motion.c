@@ -22,6 +22,16 @@ int main(void)
     p = (pose_t){ 0 };
     for (int i = 0; i < 40; i++) CHECK(!pose_step(&p, &c, (i & 1) ? 400 : -400, 0, 800, i * 20));
 
+    /* sens de Z inconnu : accepté dans les deux sens ; appris au toucher */
+    CHECK(face_z(0, -900) == 900 && face_z(0, 900) == 900);
+    int votes = 0;
+    for (int i = 0; i < 20; i++) votes = face_learn(votes, -950);
+    CHECK(votes == -8 && face_z(votes, -950) == 950 && face_z(votes, 950) == -950);
+    for (int i = 0; i < 20; i++) votes = face_learn(votes, 100);   /* penchée : n'apprend rien */
+    CHECK(votes == -8);
+    for (int i = 0; i < 16; i++) votes = face_learn(votes, 900);
+    CHECK(votes == 8 && face_z(votes, -900) == -900);
+
     view_t v; view_ev_t e = VIEW_NONE;
     /* lecture puis bras baissé */
     view_reset(&v); t = 5000;

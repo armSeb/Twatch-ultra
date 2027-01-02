@@ -34,12 +34,14 @@ int       motion_on_irq(void);
 bool      motion_wrist_confirm(int sens, int gesture);
 /* diagnostic : gestes acceptés et refusés depuis le démarrage */
 void      motion_wrist_stats(uint32_t *ok, uint32_t *refused);
+/* dernier relevé (axe Z brut, 1024 = 1 g) et votes sur son sens (motion_logic.h) */
+void      motion_wrist_pose(int *z, int *votes);
 
 /* Écran allumé : surveille « poignet baissé » et « montre retournée ».
  * begin à l'allumage (false = réglage ou capteur coupé), end à l'extinction,
  * poll toutes les ~150 ms. */
 bool      motion_view_begin(void);
-view_ev_t motion_view_poll(void);
+view_ev_t motion_view_poll(bool touched);     /* touched : doigt posé sur l'écran */
 void      motion_view_end(void);
 void      motion_tick(void);          /* périodique : minuit, sauvegarde */
 

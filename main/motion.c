@@ -39,7 +39,8 @@ static bool s_booted;                  /* firmware chargé, capteur prêt */
 static bool s_steps, s_wrist;          /* fonctions actuellement actives */
 static bool s_isr;
 static uint8_t s_gesture_id;           /* capteur virtuel du geste (selon le firmware) */
-static bool s_gesture_seen;
+static bool s_gesture_seen, s_gesture_fired;
+static int s_face;                     /* sens de Z appris (face_learn) */
 
 /* second détecteur (sensibilité haute) : « geste de réveil » de Bosch. À usage
  * unique : il se coupe après chaque déclenchement, on le réarme. Trop de refus
@@ -121,6 +122,8 @@ static void load(void)
     }
     size_t n = sizeof s_hist;
     nvs_get_blob(h, "hist", s_hist, &n);
+    int8_t face;
+    if (nvs_get_i8(h, "face", &face) == ESP_OK && face >= -8 && face <= 8) s_face = face;
     uint32_t act[MACT_N] = { 0 };
     n = sizeof act;
     if (nvs_get_blob(h, "act", act, &n) == ESP_OK && n == sizeof act)
@@ -134,6 +137,12 @@ static void fifo_poll(void)
 {
     if (!s_booted) return;
     bhy2_get_and_process_fifo(s_fifo, sizeof s_fifo, &s_dev);
+    /* réarmé après chaque geste : rien ne garantit que le firmware Bosch le
+     * laisse actif (jusqu'à la 0.15.5, motion_apply le faisait au passage) */
+    if (s_gesture_fired) {
+        s_gesture_fired = false;
+        if (s_wrist) bhy2_set_virt_sensor_cfg(s_gesture_id, 1.0f, 0, &s_dev);
+    }
     if (s_w2_fired) {
         s_w2_fired = false;
         if (s_w2 && !s_w2_parked) bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_WAKE_GESTURE, 1.0f, 0, &s_dev);
@@ -195,6 +204,7 @@ static void save(void)
     nvs_set_u32(h, "day", s_day);
     nvs_set_u32(h, "today", total);
     nvs_set_blob(h, "hist", s_hist, sizeof s_hist);
+    nvs_set_i8(h, "face", (int8_t)s_face);
     nvs_set_blob(h, "act", act, sizeof act);
     nvs_commit(h);
     nvs_close(h);
@@ -278,7 +288,7 @@ static void on_gesture(const struct bhy2_fifo_parse_data_info *info, void *ref)
     if (info->sensor_id == BHY2_SENSOR_ID_WAKE_GESTURE && s_gesture_id != BHY2_SENSOR_ID_WAKE_GESTURE)
         s_w2_seen = s_w2_fired = true;
     else
-        s_gesture_seen = true;
+        s_gesture_seen = s_gesture_fired = true;
 }
 
 static void on_activity(const struct bhy2_fifo_parse_data_info *info, void *ref)
@@ -321,7 +331,7 @@ static void power_off(void)
     axp_rail(AXP_RAIL_SENSOR, false);
     s_booted = false;
     s_steps = s_wrist = s_w2 = s_act_on = s_view = false;
-    s_w2_fired = s_w2_parked = false;
+    s_gesture_fired = s_w2_fired = s_w2_parked = false;
     act_stop(&s_act);
 }
 
@@ -471,6 +481,8 @@ static const pose_conf_t CONF[2] = {
 
 void motion_wrist_stats(uint32_t *ok, uint32_t *refused) { *ok = s_cnt_ok; *refused = s_cnt_no; }
 
+void motion_wrist_pose(int *z, int *votes) { *z = s_acc.z / 4; *votes = s_face; }
+
 bool motion_wrist_confirm(int sens, int gesture)
 {
     if (!s_booted) return true;
@@ -492,10 +504,11 @@ bool motion_wrist_confirm(int sens, int gesture)
         }
         seq = s_acc_seq;
         n++;
-        ok = pose_step(&p, c, s_acc.x / 4, s_acc.y / 4, s_acc.z / 4, t);
+        ok = pose_step(&p, c, s_acc.x / 4, s_acc.y / 4, face_z(s_face, s_acc.z / 4), t);
     }
     if (!n) ok = gesture == 1;                                   /* doute : on allume */
     acc_rate();                                                  /* retour au réglage */
+    bhy2_set_virt_sensor_cfg(s_gesture_id, 1.0f, 0, &s_dev);
     ESP_LOGI(TAG, "geste %d %s en %d ms (x %d y %d z %d)", gesture, ok ? "accepté" : "refusé",
              (int)(t - t0), s_acc.x / 4, s_acc.y / 4, s_acc.z / 4);
     if (ok) s_cnt_ok++; else s_cnt_no++;
@@ -521,13 +534,14 @@ bool motion_view_begin(void)
     return true;
 }
 
-view_ev_t motion_view_poll(void)
+view_ev_t motion_view_poll(bool touched)
 {
     if (!s_view || !s_booted) return VIEW_NONE;
     uint32_t seq = s_acc_seq;
     fifo_poll();
     if (s_acc_seq == seq) return VIEW_NONE;
-    return view_step(&s_vst, s_acc.z / 4, esp_timer_get_time() / 1000);
+    if (touched) s_face = face_learn(s_face, s_acc.z / 4);
+    return view_step(&s_vst, face_z(s_face, s_acc.z / 4), esp_timer_get_time() / 1000);
 }
 
 void motion_view_end(void)

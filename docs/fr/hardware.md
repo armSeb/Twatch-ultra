@@ -88,7 +88,8 @@ redémarrer ce firmware : la montre garde sa valeur au dernier zéro logiciel et
 
 La puce est tournée de 180° autour de Z (`TOP_LAYER_BOTTOM_RIGHT_CORNER` de LilyGoLib) : la
 matrice d'orientation donnée à l'accéléromètre et au gyroscope est `{ -1, 0, 0,  0, -1, 0,  0, 0, 1 }`.
-Le geste du poignet de Bosch s'appuie sur ce repère (Z positif écran vers le haut) ; la 0.2.6
+Le geste du poignet de Bosch s'appuie sur ce repère. Le signe de Z écran vers le haut n'est pas
+supposé : la montre l'apprend quand on touche l'écran (`face_learn()`). La 0.2.6
 avait essayé une rotation de 180° autour de Y, qui l'a cassé. Le sens du tangage du jeu de vol
 se règle dans l'app.
 

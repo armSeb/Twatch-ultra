@@ -85,8 +85,9 @@ watch keeps the value at its last software reset and subtracts it.
 
 The chip is turned 180° about Z (LilyGoLib's `TOP_LAYER_BOTTOM_RIGHT_CORNER`): the orientation
 matrix given to the accelerometer and gyroscope is `{ -1, 0, 0,  0, -1, 0,  0, 0, 1 }`. Bosch's
-wrist gesture relies on that frame (Z positive with the screen facing up); 0.2.6 tried a 180°
-turn about Y instead, which broke it. The flight game's pitch sign is set in the app.
+wrist gesture relies on that frame. The sign of Z with the screen facing up is not assumed: the
+watch learns it from touches on the screen (`face_learn()`). 0.2.6 tried a 180° turn about Y
+instead, which broke the gesture. The flight game's pitch sign is set in the app.
 
 ## Pitfalls
 

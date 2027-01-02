@@ -14,6 +14,13 @@ typedef struct { int zmin, box, hold_ms, timeout_ms; } pose_conf_t;
 typedef struct { bool in; int x, y, z; int64_t t0; } pose_t;
 bool pose_step(pose_t *p, const pose_conf_t *c, int x, int y, int z, int64_t t_ms);
 
+/* ---- sens de Z : selon le montage de la puce, Z est positif ou négatif écran
+ * vers le haut. On l'apprend quand on touche l'écran (on le voit, donc il est
+ * vers le haut) ; avant, seule l'inclinaison compte, pas le sens. */
+#define FACE_KNOWN 3
+int  face_learn(int votes, int z);            /* à chaque relevé écran touché ; rend les votes */
+int  face_z(int votes, int z);                /* z > 0 écran vers le haut ; |z| tant qu'on ne sait pas */
+
 /* ---- écran allumé : poignet baissé ou montre retournée. Rien tant que la
  * montre n'a pas été regardée (armement), pour ne pas gêner une lecture
  * allongé ou la montre tenue autrement. */

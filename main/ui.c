@@ -3453,13 +3453,15 @@ static void about_refresh(void)
     if (n > 0 && n < (int)sizeof(s)) {
         /* rails AXP2101 (0x90 : ALDO1-4, BLDO1-2, DLDO1) et son */
         uint32_t wok, wno;
+        int wz, wvotes;
+        motion_wrist_pose(&wz, &wvotes);
         motion_wrist_stats(&wok, &wno);
-        n += snprintf(s + n, sizeof(s) - n, "\nPSRAM %u/%u Ko\nAXP 90=%02X 18=%02X · audio %d\nBHI260 %s · poignet %lu (%lu oui, %lu non)",
+        n += snprintf(s + n, sizeof(s) - n, "\nPSRAM %u/%u Ko\nAXP 90=%02X 18=%02X · audio %d\nBHI260 %s · poignet %lu (%lu oui, %lu non) · z %d/%d",
                       (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
                       (unsigned)(heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024),
                       axp_reg(0x90), axp_reg(0x18), sound_last_error(),
                       motion_ok() ? "actif" : "veille", (unsigned long)g_wake_cnt[EV_MOTION],
-                      (unsigned long)wok, (unsigned long)wno);
+                      (unsigned long)wok, (unsigned long)wno, wz, wvotes);
     }
     if (n > 0 && n < (int)sizeof(s) && crashlog_text()[0]) {
         n += snprintf(s + n, sizeof(s) - n, "\n\n%s", crashlog_text());
@@ -4963,6 +4965,13 @@ void ui_on_wake(void)
 
 extern const app_t app_timer, app_talkie, app_voice;
 bool app_timer_ringing(void);                 /* app_timer.c */
+
+bool ui_touching(void)
+{
+    for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i))
+        if (lv_indev_get_type(i) == LV_INDEV_TYPE_POINTER && lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) return true;
+    return false;
+}
 
 /* montre retournée : ce qui sonne s'arrête (l'appel sur l'iPhone continue) */
 bool ui_ringing(void)

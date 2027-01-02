@@ -2,10 +2,16 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.16.1 — 2027-01-02
+
+- Raise to wake: 0.16.0 assumed which way the sensor's Z axis points and could refuse every
+  gesture. The watch now learns it from touches on the screen, and ignores the direction until then.
+  The sensor's gesture detector is also re-armed after each gesture, as before 0.16.0.
+
 ## 0.16.0 — 2027-01-02
 
 - Raise to wake: the watch follows the arm until it settles instead of checking twice at fixed
-  times, so it lights up sooner and forgives slow gestures. A watch held face down no longer counts.
+  times, so it lights up sooner and forgives slow gestures.
   *High* sensitivity adds the sensor's second gesture detector.
 - Lower to sleep: lowering your wrist, or turning the watch face down, turns the screen off. Face
   down also silences the timer or the call screen. New setting in *Motion*.

@@ -236,7 +236,7 @@ static bool view_wants_off(void)
     }
     if (!s_watch || now - s_last < VIEW_PERIOD_US) return false;
     s_last = now;
-    view_ev_t e = motion_view_poll();
+    view_ev_t e = motion_view_poll(ui_touching());
     if (e == VIEW_NONE) return false;
     bool ring = ui_ringing();
     if (!ring && !ui_wrist_off_ok()) return false;
