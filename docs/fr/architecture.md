@@ -245,16 +245,18 @@ désactivés : le rail est coupé et le capteur ne consomme rien.
   et, écran éteint, l'allume. `motion_wrist_confirm()` suit d'abord l'accéléromètre à 50 Hz
   jusqu'à ce que le bras se pose, écran vers le haut et montre stable : moyenne = 0,1 s à moins
   de ~54° de l'horizontale ; basse = 0,24 s à moins de ~44° ; sinon refus après 0,7 à 0,8 s.
-  Haute = le geste Bosch seul, plus son capteur « geste de réveil » (confirmé comme en moyenne,
-  ~0,26 mA d'après la datasheet), mis en pause après 8 refus d'affilée.
+  Haute = le geste Bosch « poignet tourné » seul. Deux autres détecteurs du capteur, « réveil »
+  et « coup d'œil » (~0,26 et ~0,09 mA d'après la datasheet), peuvent aussi déclencher, toujours
+  confirmés par la pose ; ils sont mis en pause après 20 refus d'affilée. Tous sont réarmés
+  après chaque geste et chaque changement de réglage de l'accéléromètre. *Réglages › Mouvement*
+  compte les déclenchements de chaque détecteur (test des gestes).
 - **Baisser le poignet** : écran allumé, l'app lit l'accéléromètre (25 Hz) toutes les 150 ms. Une
   fois la montre regardée, un bras baissé 0,6 s éteint l'écran ; retournée 0,3 s, aussi, et cela
   coupe le minuteur ou l'écran d'appel. Jamais pour une app qui garde l'écran allumé, pendant la
   voix ou un enregistrement, ni dans les 3 s après un toucher. Rallumée au bouton dans les 6 s :
   le geste est ignoré jusqu'au prochain allumage.
 - **Activité** : durées de marche, course, vélo et véhicule reconnues par le capteur (~0,1 mA
-  d'après la datasheet). Il garde ses événements horodatés et les livre par lots (10 min au
-  plus), sans réveiller l'ESP32 à chaque changement. Coupée en mode Nuit. Les seuils sont dans
+  d'après la datasheet). Un événement horodaté par changement. Coupée en mode Nuit. Les seuils sont dans
   `motion_logic.c`, testé sur PC.
 - **Coup d'œil** (`display_set_glance()`) : l'écran s'allume à la luminosité du coup d'œil
   sans le verrou `CPU_FREQ_MAX` et s'éteint après la durée du coup d'œil ; un toucher ou le

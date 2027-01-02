@@ -168,6 +168,8 @@ static void menu_mesh_refresh(void);
 static void menu_web_refresh(void);
 static lv_obj_t *m_sd_info, *m_sd_btn, *m_sd_share;
 static lv_timer_t *m_sd_timer;
+static lv_timer_t *m_mot_timer;
+static lv_obj_t *m_mot_lbl;
 static lv_obj_t *o_info, *o_bar, *o_status, *o_btn, *o_pw, *o_prev, *o_prev_modal, *o_title, *o_gh, *o_help;
 static bool o_gh_new;            /* GitHub a une version plus récente */
 #define O_APP_NONE (-1)
@@ -711,6 +713,8 @@ static void show(scr_id_t id, lv_screen_load_anim_t anim)
     if (id == SCR_SET_BT) { menu_bt_refresh(); lv_obj_add_flag(m_confirm, LV_OBJ_FLAG_HIDDEN); }
     if (id == SCR_SET_SD) { sd_refresh_info(); menu_sd_refresh(); lv_timer_resume(m_sd_timer); }
     else if (m_sd_timer) lv_timer_pause(m_sd_timer);
+    motion_test(id == SCR_SET_MOTION);
+    if (m_mot_timer) { if (id == SCR_SET_MOTION) lv_timer_resume(m_mot_timer); else lv_timer_pause(m_mot_timer); }
     if (id == SCR_SET_WIFI) { menu_wifi_nets(); menu_wifi_refresh(); wifi_refresh(); lv_timer_resume(m_wifi_timer); }
     else if (m_wifi_timer) lv_timer_pause(m_wifi_timer);
     if (id == SCR_SET_MESH) menu_mesh_refresh();
@@ -1199,6 +1203,24 @@ static void menu_tap_cb(lv_event_t *ev)
     settings_get()->tap_wake = on;
     settings_save();
     display_tap_enable(on);
+}
+
+static void motion_test_cb(lv_timer_t *t)
+{
+    motion_test_t m;
+    if (!m_mot_lbl) return;
+    if (!motion_test_read(&m)) { lv_label_set_text(m_mot_lbl, _("Capteur en veille")); return; }
+    motion_test(true);                                    /* capteur allumé depuis l'ouverture de la page */
+    static uint32_t last;
+    uint32_t sum = 0;
+    for (int i = 0; i < MOTION_DET_N; i++) sum += m.det[i];
+    if (sum > last) { power_vibrate(VIB_SHORT); lv_display_trigger_activity(NULL); }
+    last = sum;
+    lv_label_set_text_fmt(m_mot_lbl, _("Poignet tourné : %lu\nRéveil : %lu\nCoup d'œil : %lu\nPrise en main : %lu\nBascule : %lu\n"
+                                       "Signaux : %lu\nX %d  Y %d  Z %d\nActif : %d  Erreur : %d\nÉcran éteint : %lu oui, %lu non"),
+                          (unsigned long)m.det[0], (unsigned long)m.det[1], (unsigned long)m.det[2], (unsigned long)m.det[3],
+                          (unsigned long)m.det[4], (unsigned long)m.irq, m.x, m.y, m.z, m.armed, m.err,
+                          (unsigned long)m.ok, (unsigned long)m.refused);
 }
 
 static void menu_motion_cb(lv_event_t *ev)
@@ -2554,6 +2576,11 @@ static void build_menu(void)
                             _("Tout est calculé dans le capteur : 0,1 à 0,3 mA. Tout coupé, il dort."));
     lv_label_set_long_mode(mn, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(mn, lv_pct(100));
+
+    mk_section(col, _("TEST DES GESTES"));
+    m_mot_lbl = mk_label(col, &font_text, C_FG, "");
+    m_mot_timer = lv_timer_create(motion_test_cb, 250, NULL);
+    lv_timer_pause(m_mot_timer);
 
     /* ---- Wi-Fi ---- */
     col = mk_page(SCR_SET_WIFI, _("Wi-Fi"));
@@ -4827,6 +4854,7 @@ static void release_menu(void)
     static const scr_id_t grp[] = { SCR_MENU, SCR_SET_DISP, SCR_SET_ALERT, SCR_SET_MOTION, SCR_SET_BT, SCR_SET_WIFI,
                                     SCR_SET_MESH, SCR_SET_SD, SCR_SET_WEB, SCR_SET_PMODE, SCR_OTA };
     if (m_sd_timer) { lv_timer_delete(m_sd_timer); m_sd_timer = NULL; }
+    if (m_mot_timer) { lv_timer_delete(m_mot_timer); m_mot_timer = NULL; m_mot_lbl = NULL; }
     if (m_wifi_timer) { lv_timer_delete(m_wifi_timer); m_wifi_timer = NULL; }
     for (size_t i = 0; i < sizeof(grp) / sizeof(grp[0]); i++) {
         if (s_scr[grp[i]]) { scr_delete(s_scr[grp[i]]); s_scr[grp[i]] = NULL; }
@@ -4985,6 +5013,7 @@ bool ui_ringing(void)
 bool ui_wrist_off_ok(void)
 {
     if (ui_quiet() || voice_busy() || rec_active()) return false;
+    if (s_cur == SCR_SET_MOTION) return false;            /* test des gestes */
     if (s_cur != SCR_APP || !s_app_cur) return true;
     if (s_app_cur == &app_talkie || s_app_cur == &app_voice) return false;
     return !(s_app_cur->keep_screen_on && s_app_cur->keep_screen_on());

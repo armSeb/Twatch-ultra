@@ -38,16 +38,25 @@ static struct bhy2_dev s_dev;
 static bool s_booted;                  /* firmware chargé, capteur prêt */
 static bool s_steps, s_wrist;          /* fonctions actuellement actives */
 static bool s_isr;
-static uint8_t s_gesture_id;           /* capteur virtuel du geste (selon le firmware) */
-static bool s_gesture_seen, s_gesture_fired;
 static int s_face;                     /* sens de Z appris (face_learn) */
 
-/* second détecteur (sensibilité haute) : « geste de réveil » de Bosch. À usage
- * unique : il se coupe après chaque déclenchement, on le réarme. Trop de refus
- * d'affilée (marche…) : laissé coupé jusqu'au prochain allumage ou relevé. */
-#define W2_REFUSED_MAX 8
-static bool s_w2, s_w2_seen, s_w2_fired, s_w2_parked;
-static uint8_t s_w2_refused;
+/* Détecteurs de geste de Bosch. Certains sont à usage unique (coupés après
+ * chaque déclenchement) : tous sont réarmés. Les seconds (1, 2) peuvent se
+ * déclencher en marchant : après trop de refus d'affilée, ils restent coupés
+ * jusqu'au prochain allumage ou relevé. 3 et 4 : page de test seulement. */
+static const uint8_t DET[MOTION_DET_N] = {
+    BHY2_SENSOR_ID_WRIST_TILT_GESTURE, BHY2_SENSOR_ID_WAKE_GESTURE, BHY2_SENSOR_ID_GLANCE_GESTURE,
+    BHY2_SENSOR_ID_PICKUP_GESTURE, BHY2_SENSOR_ID_TILT_DETECTOR,
+};
+#define DET_MAIN    0x01
+#define DET_EXTRA   0x06
+#define DET_ALL     0x1F
+#define REFUSED_MAX 20
+static uint8_t s_det_avail, s_det_on;           /* masques : présents, actifs */
+static uint8_t s_det_fired, s_det_seen;         /* à réarmer, vus depuis motion_on_irq */
+static uint32_t s_det_cnt[MOTION_DET_N], s_irq_cnt;
+static bool s_parked, s_test;
+static uint8_t s_refused;
 static uint32_t s_cnt_ok, s_cnt_no;
 EXT_RAM_BSS_ATTR static uint8_t s_fifo[2048];
 
@@ -62,9 +71,7 @@ static uint32_t s_sensor;              /* dernière valeur du compteur du capteu
 static bool s_zero_pending;            /* zéro posé au prochain relevé du capteur */
 static uint32_t s_sensor_zero;         /* valeur du compteur au dernier « zéro » logiciel */
 
-/* activité (marche, course, vélo, véhicule) : événements gardés dans le
- * capteur et livrés groupés, l'ESP n'est pas réveillé à chaque changement */
-#define ACT_LATENCY_MS (10 * 60 * 1000)
+/* activité (marche, course, vélo, véhicule) : un événement par changement */
 static bool s_act_on;
 static mact_t s_act;
 static uint32_t s_act_saved;
@@ -133,28 +140,40 @@ static void load(void)
     s_saved = s_base;
 }
 
+/* (ré)arme les détecteurs du masque */
+static void det_arm(uint8_t m)
+{
+    for (int i = 0; i < MOTION_DET_N; i++)
+        if (m >> i & 1) bhy2_set_virt_sensor_cfg(DET[i], 1.0f, 0, &s_dev);
+}
+
+/* active ou coupe ce qui a changé */
+static void det_apply(void)
+{
+    if (!s_booted) return;
+    uint8_t want = s_test ? DET_ALL : !s_wrist ? 0 : s_parked ? DET_MAIN : DET_MAIN | DET_EXTRA;
+    want &= s_det_avail;
+    for (int i = 0; i < MOTION_DET_N; i++)
+        if ((s_det_on & ~want) >> i & 1) bhy2_set_virt_sensor_cfg(DET[i], 0.0f, 0, &s_dev);
+    det_arm(want & ~s_det_on);
+    s_det_on = want;
+}
+
 static void fifo_poll(void)
 {
     if (!s_booted) return;
     bhy2_get_and_process_fifo(s_fifo, sizeof s_fifo, &s_dev);
-    /* réarmé après chaque geste : rien ne garantit que le firmware Bosch le
-     * laisse actif (jusqu'à la 0.15.5, motion_apply le faisait au passage) */
-    if (s_gesture_fired) {
-        s_gesture_fired = false;
-        if (s_wrist) bhy2_set_virt_sensor_cfg(s_gesture_id, 1.0f, 0, &s_dev);
-    }
-    if (s_w2_fired) {
-        s_w2_fired = false;
-        if (s_w2 && !s_w2_parked) bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_WAKE_GESTURE, 1.0f, 0, &s_dev);
-    }
+    uint8_t again = s_det_fired & s_det_on;
+    s_det_fired = 0;
+    det_arm(again);
 }
 
 static void w2_unpark(void)
 {
-    s_w2_refused = 0;
-    if (!s_w2_parked) return;
-    s_w2_parked = false;
-    if (s_booted && s_w2) bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_WAKE_GESTURE, 1.0f, 0, &s_dev);
+    s_refused = 0;
+    if (!s_parked) return;
+    s_parked = false;
+    det_apply();
 }
 
 /* compte l'activité en cours jusqu'à maintenant (horloge du capteur) */
@@ -285,10 +304,13 @@ static void on_steps(const struct bhy2_fifo_parse_data_info *info, void *ref)
 
 static void on_gesture(const struct bhy2_fifo_parse_data_info *info, void *ref)
 {
-    if (info->sensor_id == BHY2_SENSOR_ID_WAKE_GESTURE && s_gesture_id != BHY2_SENSOR_ID_WAKE_GESTURE)
-        s_w2_seen = s_w2_fired = true;
-    else
-        s_gesture_seen = s_gesture_fired = true;
+    for (int i = 0; i < MOTION_DET_N; i++)
+        if (info->sensor_id == DET[i]) {
+            s_det_seen |= 1u << i;
+            s_det_fired |= 1u << i;
+            s_det_cnt[i]++;
+            ESP_LOGI(TAG, "détecteur %u", info->sensor_id);
+        }
 }
 
 static void on_activity(const struct bhy2_fifo_parse_data_info *info, void *ref)
@@ -330,8 +352,8 @@ static void power_off(void)
     if (s_i2c) { i2c_master_bus_rm_device(s_i2c); s_i2c = NULL; }
     axp_rail(AXP_RAIL_SENSOR, false);
     s_booted = false;
-    s_steps = s_wrist = s_w2 = s_act_on = s_view = false;
-    s_gesture_fired = s_w2_fired = s_w2_parked = false;
+    s_steps = s_wrist = s_act_on = s_view = s_test = s_parked = false;
+    s_det_on = s_det_fired = 0;
     act_stop(&s_act);
 }
 
@@ -379,30 +401,26 @@ static bool boot(void)
     bhy2_set_orientation_matrix(BHY2_PHYS_SENSOR_ID_ACCELEROMETER, m, &s_dev);
     bhy2_set_orientation_matrix(BHY2_PHYS_SENSOR_ID_GYROSCOPE, m, &s_dev);
 
-    static const uint8_t GESTURES[] = { BHY2_SENSOR_ID_WRIST_TILT_GESTURE, BHY2_SENSOR_ID_WAKE_GESTURE,
-                                        BHY2_SENSOR_ID_GLANCE_GESTURE };
-    s_gesture_id = 0;
-    for (size_t i = 0; i < sizeof GESTURES && !s_gesture_id; i++)
-        if (bhy2_is_sensor_available(GESTURES[i], &s_dev)) s_gesture_id = GESTURES[i];
+    s_det_avail = 0;
+    for (int i = 0; i < MOTION_DET_N; i++)
+        if (bhy2_is_sensor_available(DET[i], &s_dev)) {
+            s_det_avail |= 1u << i;
+            bhy2_register_fifo_parse_callback(DET[i], on_gesture, NULL, &s_dev);
+        }
     bhy2_register_fifo_parse_callback(BHY2_SENSOR_ID_STC, on_steps, NULL, &s_dev);
     bhy2_register_fifo_parse_callback(BHY2_SENSOR_ID_ACC, on_acc, NULL, &s_dev);
-    if (s_gesture_id) bhy2_register_fifo_parse_callback(s_gesture_id, on_gesture, NULL, &s_dev);
-    if (s_gesture_id != BHY2_SENSOR_ID_WAKE_GESTURE)
-        bhy2_register_fifo_parse_callback(BHY2_SENSOR_ID_WAKE_GESTURE, on_gesture, NULL, &s_dev);
     bhy2_register_fifo_parse_callback(BHY2_SENSOR_ID_AR, on_activity, NULL, &s_dev);
     bhy2_get_and_process_fifo(s_fifo, sizeof s_fifo, &s_dev);   /* événements de démarrage */
     s_sensor = s_sensor_zero = 0;
-    ESP_LOGI(TAG, "BHI260AP prêt en %d ms (noyau %u, geste %u, réveil %u, activité %u)",
-             (int)((esp_timer_get_time() - t0) / 1000), kv, s_gesture_id,
-             bhy2_is_sensor_available(BHY2_SENSOR_ID_WAKE_GESTURE, &s_dev),
-             bhy2_is_sensor_available(BHY2_SENSOR_ID_AR, &s_dev));
+    ESP_LOGI(TAG, "BHI260AP prêt en %d ms (noyau %u, détecteurs %02x)",
+             (int)((esp_timer_get_time() - t0) / 1000), kv, s_det_avail);
     return true;
 }
 
 /* accéléromètre : 100 Hz pour une app, 25 Hz pour la surveillance, sinon rien */
 static void acc_rate(void)
 {
-    if (s_booted) bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_ACC, s_raw ? 100.0f : s_view ? 25.0f : 0.0f, 0, &s_dev);
+    if (s_booted) bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_ACC, s_raw ? 100.0f : s_view || s_test ? 25.0f : 0.0f, 0, &s_dev);
 }
 
 void motion_apply(void)
@@ -428,27 +446,20 @@ void motion_apply(void)
     }
     if (steps && !s_steps) sensor_zero();      /* total = s_base + (compteur − zéro) */
     bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_STC, steps ? 1.0f : 0.0f, 0, &s_dev);
-    if (s_gesture_id) bhy2_set_virt_sensor_cfg(s_gesture_id, wrist ? 1.0f : 0.0f, 0, &s_dev);
     s_steps = steps;
-    s_wrist = wrist && s_gesture_id;
-    bool w2 = s_wrist && st->wrist_sens >= 2 && s_gesture_id != BHY2_SENSOR_ID_WAKE_GESTURE &&
-              bhy2_is_sensor_available(BHY2_SENSOR_ID_WAKE_GESTURE, &s_dev);
-    if (w2 != s_w2) {
-        bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_WAKE_GESTURE, w2 ? 1.0f : 0.0f, 0, &s_dev);
-        s_w2 = w2;
-        s_w2_parked = false;
-    }
+    s_wrist = wrist && s_det_avail;
+    det_apply();
+    det_arm(s_det_on);                         /* aussi après un changement de l'accéléromètre */
     act = act && bhy2_is_sensor_available(BHY2_SENSOR_ID_AR, &s_dev);
     if (act != s_act_on) {
-        bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_AR, act ? 1.0f : 0.0f, act ? ACT_LATENCY_MS : 0, &s_dev);
+        bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_AR, act ? 1.0f : 0.0f, 0, &s_dev);
         s_act_on = act;
     }
     if (s_view && (!wrist || !st->wrist_off)) motion_view_end();
     s_cache_us = -1;
-    s_gesture_seen = false;
     fifo_poll();
-    isr_setup(s_wrist);
-    if (s_wrist) gpio_intr_enable(BOARD_SENSOR_INT);
+    isr_setup(s_wrist || s_test);
+    if (s_isr) gpio_intr_enable(BOARD_SENSOR_INT);
     ESP_LOGI(TAG, "pas %s, poignet %s", steps ? "oui" : "non", s_wrist ? "oui" : "non");
 }
 
@@ -462,11 +473,13 @@ esp_err_t motion_init(void)
 
 int motion_on_irq(void)
 {
-    s_gesture_seen = s_w2_seen = false;
+    s_irq_cnt++;
     fifo_poll();                                /* lit les FIFO, libère la ligne */
+    uint8_t seen = s_det_seen;                  /* y compris lu entre-temps par un autre relevé */
+    s_det_seen = 0;
     if (s_isr) gpio_intr_enable(BOARD_SENSOR_INT);
     if (!s_wrist) return 0;
-    return s_gesture_seen ? 1 : s_w2_seen ? 2 : 0;
+    return seen & DET_MAIN ? 1 : seen & DET_EXTRA ? 2 : 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -508,16 +521,13 @@ bool motion_wrist_confirm(int sens, int gesture)
     }
     if (!n) ok = gesture == 1;                                   /* doute : on allume */
     acc_rate();                                                  /* retour au réglage */
-    bhy2_set_virt_sensor_cfg(s_gesture_id, 1.0f, 0, &s_dev);
+    det_arm(s_det_on);
     ESP_LOGI(TAG, "geste %d %s en %d ms (x %d y %d z %d)", gesture, ok ? "accepté" : "refusé",
              (int)(t - t0), s_acc.x / 4, s_acc.y / 4, s_acc.z / 4);
     if (ok) s_cnt_ok++; else s_cnt_no++;
     if (gesture == 2) {
-        if (ok) s_w2_refused = 0;
-        else if (++s_w2_refused >= W2_REFUSED_MAX && !s_w2_parked) {
-            s_w2_parked = true;
-            bhy2_set_virt_sensor_cfg(BHY2_SENSOR_ID_WAKE_GESTURE, 0.0f, 0, &s_dev);
-        }
+        if (ok) s_refused = 0;
+        else if (++s_refused >= REFUSED_MAX && !s_parked) { s_parked = true; det_apply(); }
     }
     return ok;
 }
@@ -549,6 +559,40 @@ void motion_view_end(void)
     if (!s_view) return;
     s_view = false;
     acc_rate();
+    if (s_booted) { fifo_poll(); det_arm(s_det_on); }
+    s_det_seen = 0;                             /* gestes faits écran allumé : oubliés */
+}
+
+/* ------------------------------------------------------------------ */
+/* Page de test : tous les détecteurs, écran allumé                      */
+/* ------------------------------------------------------------------ */
+void motion_test(bool on)
+{
+    if (on == s_test || !s_booted) return;
+    s_test = on;
+    if (on) { memset(s_det_cnt, 0, sizeof s_det_cnt); s_irq_cnt = 0; }
+    acc_rate();
+    det_apply();
+    det_arm(s_det_on);
+    isr_setup(s_wrist || s_test);
+    if (s_isr) gpio_intr_enable(BOARD_SENSOR_INT);
+}
+
+bool motion_test_read(motion_test_t *t)
+{
+    memset(t, 0, sizeof *t);
+    if (!s_booted) return false;
+    fifo_poll();
+    memcpy(t->det, s_det_cnt, sizeof t->det);
+    t->irq = s_irq_cnt;
+    t->ok = s_cnt_ok;
+    t->refused = s_cnt_no;
+    t->x = s_acc.x / 4; t->y = s_acc.y / 4; t->z = s_acc.z / 4;
+    struct bhy2_virt_sensor_conf c = { 0 };
+    bhy2_get_virt_sensor_cfg(DET[0], &c, &s_dev);
+    t->armed = c.sample_rate > 0;
+    bhy2_get_error_value(&t->err, &s_dev);
+    return true;
 }
 
 void motion_tick(void)
@@ -583,8 +627,6 @@ bool motion_activity_today(uint32_t sec[MACT_N])
     uint32_t today = today_key();
     if (s_steps && today) rollover(today);
     act_sync();
-    /* demande au capteur ses événements en attente : lus au prochain appel */
-    if (s_act_on) bhy2_flush_fifo(BHY2_SENSOR_ID_AR, &s_dev);
     for (int k = 0; k < MACT_N; k++) sec[k] = act_seconds(&s_act, k);
     return s_act_on;
 }

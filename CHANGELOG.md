@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.16.2 — 2027-01-02
+
+- Raise to wake: two more of the sensor's gesture detectors (wake, glance) can light the screen, each
+  confirmed by the watch's position. All are re-armed whenever the accelerometer setting changes.
+- Settings > Motion: gesture test, with a live count for each detector.
+- Sensor events without a handler no longer reach the previous event's handler.
+
 ## 0.16.1 — 2027-01-02
 
 - Raise to wake: 0.16.0 assumed which way the sensor's Z axis points and could refuse every

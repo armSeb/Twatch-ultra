@@ -1716,6 +1716,7 @@ static int8_t parse_fifo(enum bhy2_fifo_type source, struct bhy2_fifo_buffer *fi
                     fifo_p->read_pos = fifo_p->read_length;
                     break;
                 }
+                info.callback = NULL; /* twatch : sans cela, un événement sans callback rappelle le précédent */
                 rslt = get_callback_info(tmp_sensor_id, &info, dev);
                 rslt = check_return_value(rslt);
                 rslt = get_buffer_status(fifo_p, dev->event_size[tmp_sensor_id], &status); /*lint !e838 suppressing

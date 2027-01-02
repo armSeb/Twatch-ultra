@@ -223,7 +223,7 @@ static bool view_wants_off(void)
     static int64_t s_start, s_last;
     int64_t now = esp_timer_get_time();
     if (!display_is_on()) {
-        if (s_on) { motion_view_end(); s_on = s_watch = false; }
+        if (s_on) { motion_test(false); motion_view_end(); s_on = s_watch = false; }
         return false;
     }
     if (!s_on) {
@@ -246,7 +246,7 @@ static bool view_wants_off(void)
     if (!ring && idle < 3000 && (int64_t)idle * 1000 < now - s_start - 500000) return false;
     ESP_LOGI(TAG, "écran éteint : %s", e == VIEW_FLIPPED ? "montre retournée" : "poignet baissé");
     if (ring) power_vibrate(VIB_NONE);
-    s_view_off_us = s_glance_off_us = now;
+    s_view_off_us = now;
     return true;
 }
 

@@ -25,8 +25,8 @@
 
 esp_err_t motion_init(void);          /* power_init : suspend ou fonctions selon les réglages */
 void      motion_apply(void);         /* après un changement des réglages */
-/* EV_MOTION : 0 rien, 1 geste « poignet tourné » de Bosch, 2 second détecteur
- * (« geste de réveil », sensibilité haute seulement) */
+/* EV_MOTION : 0 rien, 1 geste « poignet tourné » de Bosch, 2 autre détecteur
+ * (« réveil », « coup d'œil »), toujours confirmé */
 int       motion_on_irq(void);
 /* Après un geste : attend que la montre soit tenue face au visage, selon la
  * sensibilité (0 basse … 2 haute = geste 1 accepté tel quel). Rend la main dès
@@ -43,6 +43,18 @@ void      motion_wrist_pose(int *z, int *votes);
 bool      motion_view_begin(void);
 view_ev_t motion_view_poll(bool touched);     /* touched : doigt posé sur l'écran */
 void      motion_view_end(void);
+
+/* Page de test (Réglages › Mouvement) : déclenchements de chaque détecteur */
+#define MOTION_DET_N 5                 /* poignet tourné, réveil, coup d'œil, prise en main, bascule */
+typedef struct {
+    uint32_t det[MOTION_DET_N], irq;   /* depuis motion_test(true) */
+    uint32_t ok, refused;              /* écran éteint, depuis le démarrage */
+    int x, y, z;
+    bool armed;                        /* le capteur dit le détecteur principal actif */
+    uint8_t err;                       /* registre d'erreur du BHI260AP */
+} motion_test_t;
+void      motion_test(bool on);
+bool      motion_test_read(motion_test_t *t);
 void      motion_tick(void);          /* périodique : minuit, sauvegarde */
 
 bool      motion_ok(void);            /* capteur et microcode prêts */

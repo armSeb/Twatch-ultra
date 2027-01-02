@@ -543,6 +543,11 @@ static const tr_t EN[] = {
     { "Retourner la montre l'éteint aussi, et coupe le minuteur ou un appel qui vibre.", "Turning the watch face down also works, and silences the timer or a buzzing call." },
     { "Activité", "Activity" },
     { "Marche, course, vélo…", "Walk, run, bike…" },
+    { "TEST DES GESTES", "GESTURE TEST" },
+    { "Poignet tourné : %lu\nRéveil : %lu\nCoup d'œil : %lu\nPrise en main : %lu\nBascule : %lu\n"
+      "Signaux : %lu\nX %d  Y %d  Z %d\nActif : %d  Erreur : %d\nÉcran éteint : %lu oui, %lu non",
+      "Wrist tilt: %lu\nWake: %lu\nGlance: %lu\nPick up: %lu\nTilt: %lu\n"
+      "Signals: %lu\nX %d  Y %d  Z %d\nActive: %d  Error: %d\nScreen off: %lu yes, %lu no" },
     { "ACTIVITÉ DU JOUR", "ACTIVITY TODAY" },
     { "Marche", "Walk" },
     { "Course", "Run" },
