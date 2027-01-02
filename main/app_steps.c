@@ -7,6 +7,9 @@
  *    ▂ ▅ ▃ █ ▆ ▂ ▄ ▇            8 barres : J-7 … aujourd'hui (en bleu)
  *    L M M J V S D L
  *
+ *    ACTIVITÉ DU JOUR (en faisant défiler)
+ *    Marche  42 min …         durées calculées par le capteur
+ *
  * Compteur désactivé : explication et bouton pour l'activer (même réglage
  * que Réglages › Mouvement).
  */
@@ -26,6 +29,7 @@
 #define STEP_M  0.7f                    /* longueur de pas moyenne (m) */
 
 static lv_obj_t *v_num, *v_sub, *v_bar[NB], *v_day[NB], *v_off, *v_chart;
+static lv_obj_t *v_act, *v_act_t[MACT_N];
 static lv_timer_t *v_tmr;
 
 static void fmt_steps(char *b, size_t n, uint32_t v)
@@ -51,6 +55,16 @@ static void refresh(void)
     fmt_steps(b, sizeof b, today);
     lv_label_set_text(v_num, b);
     lv_obj_set_style_text_color(v_num, on ? C_FG : C_DIM, 0);
+
+    uint32_t act[MACT_N];
+    bool aon = on && motion_activity_today(act);
+    if (aon) lv_obj_remove_flag(v_act, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(v_act, LV_OBJ_FLAG_HIDDEN);
+    for (int k = 0; aon && k < MACT_N; k++) {
+        unsigned m = (unsigned)(act[k] / 60);
+        if (m < 60) lv_label_set_text_fmt(v_act_t[k], "%u min", m);
+        else lv_label_set_text_fmt(v_act_t[k], "%u h %02u", m / 60, m % 60);
+        lv_obj_set_style_text_color(v_act_t[k], m ? C_FG : C_DIM, 0);
+    }
 
     uint32_t sum = 0, ndays = 0, max = 1000;
     for (int i = 0; i < NB; i++) if (d[i] > max) max = d[i];
@@ -91,6 +105,14 @@ static void enable_cb(lv_event_t *e)
 static void create(lv_obj_t *scr)
 {
     int y = ui_header(scr, _("Pas"));
+    lv_obj_t *pg = ui_container(scr);              /* page qui défile : pas, puis activité */
+    lv_obj_set_size(pg, UI_W, UI_H - y);
+    lv_obj_align(pg, LV_ALIGN_TOP_MID, 0, y);
+    lv_obj_set_scroll_dir(pg, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(pg, LV_SCROLLBAR_MODE_OFF);
+    ui_bubble(pg);
+    scr = pg;
+    y = 0;
     v_num = ui_label(scr, &font_num, C_FG, "0");
     lv_obj_align(v_num, LV_ALIGN_TOP_MID, 0, y - S(4));
     v_sub = ui_label(scr, &font_small, C_DIM, "");
@@ -98,7 +120,7 @@ static void create(lv_obj_t *scr)
 
     v_chart = ui_container(scr);
     lv_obj_set_size(v_chart, NB * (BAR_W + BAR_GAP), BAR_H + S(18));
-    lv_obj_align(v_chart, LV_ALIGN_BOTTOM_MID, 0, -S(6));
+    lv_obj_align(v_chart, LV_ALIGN_TOP_MID, 0, y + S(70));
     ui_bubble(v_chart);
     for (int i = 0; i < NB; i++) {
         int x = i * (BAR_W + BAR_GAP) + BAR_GAP / 2;
@@ -115,9 +137,24 @@ static void create(lv_obj_t *scr)
         lv_obj_set_style_text_align(v_day[i], LV_TEXT_ALIGN_CENTER, 0);
     }
 
+    static const char *const NAME[MACT_N] = { N_("Marche"), N_("Course"), N_("Vélo"), N_("Véhicule") };
+    v_act = ui_container(scr);
+    lv_obj_remove_flag(v_act, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(v_act, S(220), S(26) + MACT_N * S(34) + S(20));
+    lv_obj_align(v_act, LV_ALIGN_TOP_MID, 0, y + S(70) + BAR_H + S(18) + S(12));
+    ui_bubble(v_act);
+    lv_obj_t *at = ui_label(v_act, &font_small, C_DIM, _("ACTIVITÉ DU JOUR"));
+    lv_obj_align(at, LV_ALIGN_TOP_LEFT, 0, 0);
+    for (int k = 0; k < MACT_N; k++) {
+        lv_obj_t *n = ui_label(v_act, &font_title, C_FG, _(NAME[k]));
+        lv_obj_align(n, LV_ALIGN_TOP_LEFT, 0, S(26) + k * S(34));
+        v_act_t[k] = ui_label(v_act, &font_title, C_DIM, "");
+        lv_obj_align(v_act_t[k], LV_ALIGN_TOP_RIGHT, 0, S(26) + k * S(34));
+    }
+
     v_off = ui_container(scr);
     lv_obj_set_size(v_off, S(220), S(110));
-    lv_obj_align(v_off, LV_ALIGN_BOTTOM_MID, 0, -S(6));
+    lv_obj_align(v_off, LV_ALIGN_TOP_MID, 0, y + S(74));
     ui_bubble(v_off);
     lv_obj_t *m = ui_label(v_off, &font_small, C_DIM,
                            _("Compteur désactivé. Le capteur compte seul, l'ESP32 ne fait rien : quelques µA en plus."));
@@ -136,7 +173,8 @@ static void create(lv_obj_t *scr)
 static void destroy(void)
 {
     if (v_tmr) { lv_timer_delete(v_tmr); v_tmr = NULL; }
-    v_num = v_sub = v_off = v_chart = NULL;
+    v_num = v_sub = v_off = v_chart = v_act = NULL;
+    for (int k = 0; k < MACT_N; k++) v_act_t[k] = NULL;
     for (int i = 0; i < NB; i++) v_bar[i] = v_day[i] = NULL;
 }
 

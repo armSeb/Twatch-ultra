@@ -221,15 +221,26 @@ fast link do not depend on the mode.
 The BHI260AP is a programmable sensor hub. When *Raise to wake* or the *Step counter* is on,
 `motion_init()` (called from `power_init()`) powers ALDO4, uploads the Bosch firmware
 (`components/bhy2/`, BSD-3-Clause) into its RAM (about 1 s), and enables the virtual sensors
-needed: step counter and wrist-tilt gesture. Both off: the rail is cut and the sensor draws
+needed: step counter, activity and wrist gestures. Both off: the rail is cut and the sensor draws
 nothing.
 
 - **Raise to wake**: the gesture arrives on the interrupt line (GPIO8, active high, also a
   light-sleep wake source) as `EV_MOTION`; the app task reads the FIFO and, with the screen
-  off, wakes it. `motion_wrist_confirm()` then checks the watch position according to the
-  sensitivity: medium = gravity mostly on Z (screen facing up) on two samples 250 ms apart
-  with little movement; low = stricter, and a watch lying flat is refused; high = the Bosch
-  gesture alone.
+  off, wakes it. `motion_wrist_confirm()` first follows the accelerometer at 50 Hz until the arm
+  settles, screen up and watch steady: medium = 0.1 s within ~54° of horizontal; low = 0.24 s
+  within ~44°; otherwise it gives up after 0.7 to 0.8 s. High = the Bosch "wrist tilt" gesture
+  alone. Two more of its detectors, "wake" and "glance" (~0.26 and ~0.09 mA per the datasheet),
+  can also trigger, always confirmed by the pose, and are paused after 20 refusals in a row. All
+  are re-armed after each gesture and each accelerometer change. *Settings > Motion* counts what
+  each detector reports (gesture test).
+- **Lower to sleep**: with the screen on, the app reads the accelerometer (25 Hz) every 150 ms.
+  Once the watch has been looked at, an arm lowered for 0.6 s turns the screen off; face down for
+  0.3 s does too, and silences the timer or the call screen. Never for an app that keeps the
+  screen on, during voice or a recording, nor within 3 s of a touch. If the button wakes it again
+  within 6 s, the gesture is ignored until the next wake.
+- **Activity**: walking, running, cycling and vehicle time recognised by the sensor (~0.1 mA per
+  the datasheet). One timestamped event per change. Off in Night mode. The thresholds live in
+  `motion_logic.c`, tested on a PC.
 - **Glance** (`display_set_glance()`): the screen lights at the glance brightness without the
   `CPU_FREQ_MAX` lock and turns off after the glance duration; a touch or the button makes it
   a normal wake.

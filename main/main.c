@@ -200,6 +200,7 @@ static void handle_notifs(void)
 }
 
 static bool s_tapping;
+static int64_t s_glance_off_us;          /* fin du dernier coup d'œil sans interaction */
 uint32_t g_wake_cnt[EV_COUNT];
 
 static void wake_to_pending_or_home(void)
@@ -209,12 +210,52 @@ static void wake_to_pending_or_home(void)
     pmode_on_wake();                     /* nuit automatique : montre reprise en main ? */
 }
 
+/* écran allumé : poignet baissé ou montre retournée = éteindre (motion.c).
+ * Rallumé aussitôt autrement qu'au poignet : l'extinction n'était pas voulue,
+ * on ne recommence pas avant le prochain allumage. */
+#define VIEW_PERIOD_US 150000
+static int64_t s_view_off_us;            /* dernière extinction par ce geste */
+static bool s_wrist_woken;               /* allumé par le poignet */
+
+static bool view_wants_off(void)
+{
+    static bool s_on, s_watch;
+    static int64_t s_start, s_last;
+    int64_t now = esp_timer_get_time();
+    if (!display_is_on()) {
+        if (s_on) { motion_test(false); motion_view_end(); s_on = s_watch = false; }
+        return false;
+    }
+    if (!s_on) {
+        s_on = true;
+        s_start = s_last = now;
+        bool undo = s_view_off_us && now - s_view_off_us < 6000000 && !s_wrist_woken;
+        s_wrist_woken = false;
+        s_watch = !undo && motion_view_begin();
+        return false;
+    }
+    if (!s_watch || now - s_last < VIEW_PERIOD_US) return false;
+    s_last = now;
+    view_ev_t e = motion_view_poll(ui_touching());
+    if (e == VIEW_NONE) return false;
+    bool ring = ui_ringing();
+    if (!ring && !ui_wrist_off_ok()) return false;
+    if (e == VIEW_LOWERED && (ring || power_vbus())) return false;   /* sonnerie : il faut retourner la montre */
+    /* touché ou réveillé par un événement depuis l'allumage, il y a moins de 3 s */
+    uint32_t idle = lv_display_get_inactive_time(NULL);
+    if (!ring && idle < 3000 && (int64_t)idle * 1000 < now - s_start - 500000) return false;
+    ESP_LOGI(TAG, "écran éteint : %s", e == VIEW_FLIPPED ? "montre retournée" : "poignet baissé");
+    if (ring) power_vibrate(VIB_NONE);
+    s_view_off_us = now;
+    return true;
+}
+
 /* lever le poignet : coup d'œil (tamisé, bref, CPU au minimum) ou réveil normal */
-static int64_t s_glance_off_us;          /* fin du dernier coup d'œil sans interaction */
 
 static void wrist_wake(void)
 {
     const settings_t *st = settings_get();
+    s_wrist_woken = true;
     if (!st->glance) { wake_to_pending_or_home(); return; }
     if (!ui_open_pending()) ui_go_home_or_app();
     crashlog_mark('I', 1, 0);
@@ -262,15 +303,17 @@ static void handle_event(const app_event_t *ev)
     case EV_MESH_ALERT:
         mc_alert_on_event((uint32_t)ev->a, (uint8_t)ev->t);   /* n'allume pas l'écran */
         break;
-    case EV_MOTION:
+    case EV_MOTION: {
         /* poignet levé : comme un appui sur le bouton, écran éteint seulement */
-        if (motion_on_irq() && !display_is_on() &&
+        int g = motion_on_irq();
+        if (g && !display_is_on() &&
             esp_timer_get_time() - s_glance_off_us > 1500000 &&   /* pas de rallumage en rafale */
-            motion_wrist_confirm(settings_get()->wrist_sens)) {
+            motion_wrist_confirm(settings_get()->wrist_sens, g)) {
             crashlog_mark('W', 0, 0);
             wrist_wake();
         }
         break;
+    }
     case EV_NOTIF_REMOVED:
         ui_on_notif_removed((uint32_t)ev->a);
         break;
@@ -306,6 +349,7 @@ static void app_task(void *arg)
 
     for (;;) {
         uint32_t wait_ms;
+        bool off = view_wants_off();
         if (display_is_on()) {
             display_perf_tick();
             uint32_t next = lv_timer_handler();
@@ -315,7 +359,7 @@ static void app_task(void *arg)
             if (tn - s_last_hchk > 2000000) { s_last_hchk = tn; crashlog_heap_check('t'); }
             bool glance = display_is_glance();
             uint32_t tmo = glance ? settings_get()->glance_s * 1000u : ui_timeout_ms();
-            if (lv_display_get_inactive_time(NULL) > tmo) {
+            if (off || lv_display_get_inactive_time(NULL) > tmo) {
                 crashlog_mark('O', 0, 0);
                 if (glance) s_glance_off_us = esp_timer_get_time();
                 display_set_on(false);

@@ -35,5 +35,8 @@ void ui_pairing_done(int status);
 void ui_on_wake(void);                     /* juste avant l'allumage de l'écran */
 bool ui_on_app_event(int32_t a);           /* EV_APP ; true = allumer l'écran */
 bool ui_quiet(void);                       /* écran courant à ne pas couvrir (appel, jeu, mise à jour…) */
+bool ui_touching(void);                    /* doigt posé sur l'écran */
+bool ui_ringing(void);                     /* appel affiché ou minuteur qui sonne */
+bool ui_wrist_off_ok(void);                /* baisser le poignet peut éteindre cet écran */
 void ui_on_wifi(bool reload);              /* EV_WIFI : état du Wi-Fi ; reload = réseaux relus */
 void ui_apply_settings(const settings_t *n); /* réglages reçus du serveur web (tâche app) */

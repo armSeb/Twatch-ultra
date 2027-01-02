@@ -7,7 +7,7 @@ const status = { v: '0.15.5', up: 275400, bat: 78, usb: false, chg: false, ssid:
   node: 'Seb', mfreq: 869.618, mbw: 62.5, msf: 8, mcr: 8, mtx: 22, mcontacts: 42, mqueue: 0, mapp: true, mtcp: true, mclient: '192.168.1.20',
   sd: 'mounted', sdfree: 1.21 * GB, sdtot: 1.84 * GB, websd: true, heap: 61440, psram: 4.3 * MB };
 const settings = lang => ({ bright: 120, tmo: 10, theme: 2, face: 1, lang, vib: true, nwake: true, tap: true, dnd: false, silent: false, vol: 70, wrist: true,
-  wsens: 1, glance: true, gpct: 25, gdur: 4, steps: true, bt: true, mesh: true, ant: false, mtcp: true, wpwr: 2, wlow: true, wnob: false, wnet: 0, websd: true,
+  wsens: 1, woff: true, activ: true, glance: true, gpct: 25, gdur: 4, steps: true, bt: true, mesh: true, ant: false, mtcp: true, wpwr: 2, wlow: true, wnob: false, wnet: 0, websd: true,
   nets: ['Maison', 'Bureau', 'Téléphone', '', ''] });
 const files = { p: '/', more: false, ro: false, free: 1.21 * GB, tot: 1.84 * GB, e: [['logs', 1], ['meshcore', 1], ['MODS', 1], ['REC', 1], ['tiles.pmtiles', 0, 412 * MB], ['notes.txt', 0, 2140]]
   .map(([n, d, s]) => ({ n, d, s: s || 0, t: 0 })) };

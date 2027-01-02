@@ -31,6 +31,8 @@
 #include "wclock.h"
 #include "settings.h"
 #include "motion.h"
+#include "voice.h"
+#include "recorder.h"
 #include "display.h"
 #include "sound.h"
 #include "crashlog.h"
@@ -143,7 +145,7 @@ static lv_timer_t *b_timer;
 static uint32_t b_hash;
 static void banner_hide(bool anim);
 static lv_obj_t *m_sw_nwake, *m_sw_tap, *m_sw_steps, *m_sw_wrist, *m_sw_mesh, *m_sw_ant, *m_sw_malert;
-static lv_obj_t *m_bm_wsens, *m_sw_glance, *m_bm_gpct, *m_bm_gdur, *m_bm_wpwr;
+static lv_obj_t *m_bm_wsens, *m_sw_woff, *m_sw_activ, *m_sw_glance, *m_bm_gpct, *m_bm_gdur, *m_bm_wpwr;
 static lv_obj_t *m_bm_mtry, *m_bm_kbl, *m_bm_kbm, *m_bm_wmode;
 static const uint8_t GPCT_VALUES[] = { 10, 25, 50 };
 static const uint8_t GDUR_VALUES[] = { 3, 4, 6 };
@@ -166,6 +168,8 @@ static void menu_mesh_refresh(void);
 static void menu_web_refresh(void);
 static lv_obj_t *m_sd_info, *m_sd_btn, *m_sd_share;
 static lv_timer_t *m_sd_timer;
+static lv_timer_t *m_mot_timer;
+static lv_obj_t *m_mot_lbl;
 static lv_obj_t *o_info, *o_bar, *o_status, *o_btn, *o_pw, *o_prev, *o_prev_modal, *o_title, *o_gh, *o_help;
 static bool o_gh_new;            /* GitHub a une version plus récente */
 #define O_APP_NONE (-1)
@@ -709,6 +713,8 @@ static void show(scr_id_t id, lv_screen_load_anim_t anim)
     if (id == SCR_SET_BT) { menu_bt_refresh(); lv_obj_add_flag(m_confirm, LV_OBJ_FLAG_HIDDEN); }
     if (id == SCR_SET_SD) { sd_refresh_info(); menu_sd_refresh(); lv_timer_resume(m_sd_timer); }
     else if (m_sd_timer) lv_timer_pause(m_sd_timer);
+    motion_test(id == SCR_SET_MOTION);
+    if (m_mot_timer) { if (id == SCR_SET_MOTION) lv_timer_resume(m_mot_timer); else lv_timer_pause(m_mot_timer); }
     if (id == SCR_SET_WIFI) { menu_wifi_nets(); menu_wifi_refresh(); wifi_refresh(); lv_timer_resume(m_wifi_timer); }
     else if (m_wifi_timer) lv_timer_pause(m_wifi_timer);
     if (id == SCR_SET_MESH) menu_mesh_refresh();
@@ -1199,11 +1205,34 @@ static void menu_tap_cb(lv_event_t *ev)
     display_tap_enable(on);
 }
 
+static void motion_test_cb(lv_timer_t *t)
+{
+    motion_test_t m;
+    if (!m_mot_lbl) return;
+    if (!motion_test_read(&m)) { lv_label_set_text(m_mot_lbl, _("Capteur en veille")); return; }
+    if (!settings_get()->wrist_wake) { lv_label_set_text(m_mot_lbl, _("Active d'abord « Lever le poignet » en haut de la page.")); return; }
+    motion_test(true);                                    /* capteur allumé depuis l'ouverture de la page */
+    static uint32_t last;
+    uint32_t sum = 0;
+    for (int i = 0; i < MOTION_DET_N; i++) sum += m.det[i];
+    if (sum > last) { power_vibrate(VIB_SHORT); lv_display_trigger_activity(NULL); }
+    last = sum;
+    lv_label_set_text_fmt(m_mot_lbl, _("Poignet tourné : %lu\nRéveil : %lu\nCoup d'œil : %lu\nPrise : %lu  Bascule : %lu\n"
+                                       "Signaux : %lu\nX %d  Y %d  Z %d\nActif %d  Erreur %d  Bus %lu\n"
+                                       "Éteint : %lu signaux, %lu gestes\nAllumé %lu, refusé %lu"),
+                          (unsigned long)m.det[0], (unsigned long)m.det[1], (unsigned long)m.det[2], (unsigned long)m.det[3],
+                          (unsigned long)m.det[4], (unsigned long)m.irq, m.x, m.y, m.z, m.armed, m.err,
+                          (unsigned long)m.bus, (unsigned long)m.off_irq, (unsigned long)m.off_det,
+                          (unsigned long)m.ok, (unsigned long)m.refused);
+}
+
 static void menu_motion_cb(lv_event_t *ev)
 {
     settings_t *st = settings_get();
     st->step_count = lv_obj_has_state(m_sw_steps, LV_STATE_CHECKED);
     st->wrist_wake = lv_obj_has_state(m_sw_wrist, LV_STATE_CHECKED);
+    st->wrist_off = lv_obj_has_state(m_sw_woff, LV_STATE_CHECKED);
+    st->activity = lv_obj_has_state(m_sw_activ, LV_STATE_CHECKED);
     settings_save();
     motion_apply();
     if ((st->step_count || st->wrist_wake) && !motion_ok()) toast(_("Capteur de mouvement indisponible"));
@@ -1216,6 +1245,7 @@ static void menu_wsens_cb(lv_event_t *ev)
     if (i > 2) return;
     settings_get()->wrist_sens = (uint8_t)i;
     settings_save();
+    motion_apply();
 }
 
 /* client / point d'accès : retenu ; s'applique tout de suite si le Wi-Fi est allumé */
@@ -2527,6 +2557,11 @@ static void build_menu(void)
     static const char *wsens_map[3 + 1];
     wsens_map[0] = _("Basse"); wsens_map[1] = _("Moyenne"); wsens_map[2] = _("Haute"); wsens_map[3] = "";
     m_bm_wsens = mk_segmented(col, wsens_map, menu_wsens_cb);
+    m_sw_woff = mk_switch_row(col, _("Baisser le poignet"), _("Éteint l'écran"), menu_motion_cb);
+    lv_obj_t *fn = mk_label(col, &font_small, C_DIM,
+                            _("Retourner la montre l'éteint aussi, et coupe le minuteur ou un appel qui vibre."));
+    lv_label_set_long_mode(fn, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(fn, lv_pct(100));
     m_sw_glance = mk_switch_row(col, _("Coup d'œil"), _("Tamisé et bref"), menu_glance_cb);
     mk_section(col, _("LUMINOSITÉ DU COUP D'ŒIL"));
     static const char *gpct_map[] = { "10 %", "25 %", "50 %", "" };
@@ -2539,10 +2574,16 @@ static void build_menu(void)
     lv_label_set_long_mode(gn, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(gn, lv_pct(100));
     m_sw_steps = mk_switch_row(col, _("Compteur de pas"), _("Cadran et app Pas"), menu_motion_cb);
+    m_sw_activ = mk_switch_row(col, _("Activité"), _("Marche, course, vélo…"), menu_motion_cb);
     lv_obj_t *mn = mk_label(col, &font_small, C_DIM,
-                            _("Les deux tournent dans le capteur : quelques µA. Tout coupé, il dort."));
+                            _("Tout est calculé dans le capteur : 0,1 à 0,3 mA. Tout coupé, il dort."));
     lv_label_set_long_mode(mn, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(mn, lv_pct(100));
+
+    mk_section(col, _("TEST DES GESTES"));
+    m_mot_lbl = mk_label(col, &font_text, C_FG, "");
+    m_mot_timer = lv_timer_create(motion_test_cb, 250, NULL);
+    lv_timer_pause(m_mot_timer);
 
     /* ---- Wi-Fi ---- */
     col = mk_page(SCR_SET_WIFI, _("Wi-Fi"));
@@ -3081,6 +3122,8 @@ static void menu_sync_from_settings(void)
     lv_buttonmatrix_set_button_ctrl(m_bm_kbm, st->kb_mode ? 1 : 0, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_buttonmatrix_set_button_ctrl(m_bm_wsens, st->wrist_sens <= 2 ? st->wrist_sens : 1, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_set_state(m_sw_glance, LV_STATE_CHECKED, st->glance);
+    lv_obj_set_state(m_sw_woff, LV_STATE_CHECKED, st->wrist_off);
+    lv_obj_set_state(m_sw_activ, LV_STATE_CHECKED, st->activity);
     for (size_t i = 0; i < sizeof(GPCT_VALUES); i++)
         if (GPCT_VALUES[i] >= st->glance_pct || i + 1 == sizeof(GPCT_VALUES)) {
             lv_buttonmatrix_set_button_ctrl(m_bm_gpct, i, LV_BUTTONMATRIX_CTRL_CHECKED); break;
@@ -3439,11 +3482,16 @@ static void about_refresh(void)
              (unsigned long)g_wake_cnt[EV_BLE_STATE]);
     if (n > 0 && n < (int)sizeof(s)) {
         /* rails AXP2101 (0x90 : ALDO1-4, BLDO1-2, DLDO1) et son */
-        n += snprintf(s + n, sizeof(s) - n, "\nPSRAM %u/%u Ko\nAXP 90=%02X 18=%02X · audio %d\nBHI260 %s · poignet %lu",
+        uint32_t wok, wno;
+        int wz, wvotes;
+        motion_wrist_pose(&wz, &wvotes);
+        motion_wrist_stats(&wok, &wno);
+        n += snprintf(s + n, sizeof(s) - n, "\nPSRAM %u/%u Ko\nAXP 90=%02X 18=%02X · audio %d\nBHI260 %s · poignet %lu (%lu oui, %lu non) · z %d/%d",
                       (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
                       (unsigned)(heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024),
                       axp_reg(0x90), axp_reg(0x18), sound_last_error(),
-                      motion_ok() ? "actif" : "veille", (unsigned long)g_wake_cnt[EV_MOTION]);
+                      motion_ok() ? "actif" : "veille", (unsigned long)g_wake_cnt[EV_MOTION],
+                      (unsigned long)wok, (unsigned long)wno, wz, wvotes);
     }
     if (n > 0 && n < (int)sizeof(s) && crashlog_text()[0]) {
         n += snprintf(s + n, sizeof(s) - n, "\n\n%s", crashlog_text());
@@ -4809,6 +4857,7 @@ static void release_menu(void)
     static const scr_id_t grp[] = { SCR_MENU, SCR_SET_DISP, SCR_SET_ALERT, SCR_SET_MOTION, SCR_SET_BT, SCR_SET_WIFI,
                                     SCR_SET_MESH, SCR_SET_SD, SCR_SET_WEB, SCR_SET_PMODE, SCR_OTA };
     if (m_sd_timer) { lv_timer_delete(m_sd_timer); m_sd_timer = NULL; }
+    if (m_mot_timer) { lv_timer_delete(m_mot_timer); m_mot_timer = NULL; m_mot_lbl = NULL; }
     if (m_wifi_timer) { lv_timer_delete(m_wifi_timer); m_wifi_timer = NULL; }
     for (size_t i = 0; i < sizeof(grp) / sizeof(grp[0]); i++) {
         if (s_scr[grp[i]]) { scr_delete(s_scr[grp[i]]); s_scr[grp[i]] = NULL; }
@@ -4816,7 +4865,7 @@ static void release_menu(void)
     /* plus aucun pointeur vers des objets détruits */
     m_slider = m_sw_vib = m_sw_bt = m_sw_tap = m_sw_nwake = m_bm_tmo = m_bm_face = m_bm_lang = NULL;
     m_sw_steps = m_sw_wrist = m_sw_mesh = m_sw_ant = m_sw_malert = NULL;
-    m_bm_wsens = m_sw_glance = m_bm_gpct = m_bm_gdur = m_bm_wpwr = m_bm_wmode = NULL;
+    m_bm_wsens = m_sw_woff = m_sw_activ = m_sw_glance = m_bm_gpct = m_bm_gdur = m_bm_wpwr = m_bm_wmode = NULL;
     m_bt_info = m_confirm = m_sd_info = m_sd_btn = m_sd_share = NULL;
     m_sw_wifi = m_wifi_info = m_wifi_nets = m_wifi_retry = m_sw_wlow = m_sw_wnob = NULL;
     m_sw_mtcp = m_mtcp_info = NULL;
@@ -4943,6 +4992,34 @@ void ui_on_wake(void)
     if (s_cur == SCR_POWER) power_refresh();
     if (s_cur == SCR_MEDIA && s_scr[SCR_MEDIA]) { media_refresh(true); ble_set_ui_fast(true); }
     mc_alert_on_wake();                  /* message MeshCore reçu écran éteint */
+}
+
+extern const app_t app_timer, app_talkie, app_voice;
+bool app_timer_ringing(void);                 /* app_timer.c */
+
+bool ui_touching(void)
+{
+    for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i))
+        if (lv_indev_get_type(i) == LV_INDEV_TYPE_POINTER && lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) return true;
+    return false;
+}
+
+/* montre retournée : ce qui sonne s'arrête (l'appel sur l'iPhone continue) */
+bool ui_ringing(void)
+{
+    if (s_cur == SCR_CALL) return true;
+    return s_cur == SCR_APP && s_app_cur == &app_timer && app_timer_ringing();
+}
+
+/* poignet baissé = écran éteint ? Pas pour ce qui veut rester allumé, ni
+ * quand on parle à la montre. */
+bool ui_wrist_off_ok(void)
+{
+    if (ui_quiet() || voice_busy() || rec_active()) return false;
+    if (s_cur == SCR_SET_MOTION) return false;            /* test des gestes */
+    if (s_cur != SCR_APP || !s_app_cur) return true;
+    if (s_app_cur == &app_talkie || s_app_cur == &app_voice) return false;
+    return !(s_app_cur->keep_screen_on && s_app_cur->keep_screen_on());
 }
 
 bool ui_quiet(void)
@@ -5117,7 +5194,8 @@ void ui_apply_settings(const settings_t *n)
     st->gps_on = o.gps_on;                              /* gnss_set (app GPS, app MeshCore) */
     if (n->brightness != o.brightness) display_set_brightness(n->brightness);
     if (n->tap_wake != o.tap_wake) display_tap_enable(pmode_tap_wake());
-    if (n->step_count != o.step_count || n->wrist_wake != o.wrist_wake || n->wrist_sens != o.wrist_sens) motion_apply();
+    if (n->step_count != o.step_count || n->wrist_wake != o.wrist_wake || n->wrist_sens != o.wrist_sens ||
+        n->wrist_off != o.wrist_off || n->activity != o.activity) motion_apply();
     if (n->volume != o.volume || n->silent != o.silent) sound_set_master(n->volume, n->silent);
     if (n->ble_enabled != o.ble_enabled) { if (n->ble_enabled) ble_start(); else ble_stop(); }
     if (n->lora_ext_ant != o.lora_ext_ant) sx_set_antenna(n->lora_ext_ant);

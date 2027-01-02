@@ -537,7 +537,25 @@ static const tr_t EN[] = {
     { "Mouvement", "Motion" },
     { "Allume l'écran", "Lights the screen" },
     { "Cadran et app Pas", "Face and Steps app" },
-    { "Les deux tournent dans le capteur : quelques µA. Tout coupé, il dort.", "Both run inside the sensor: a few µA. Both off, it sleeps." },
+    { "Tout est calculé dans le capteur : 0,1 à 0,3 mA. Tout coupé, il dort.", "All computed inside the sensor: 0.1 to 0.3 mA. All off, it sleeps." },
+    { "Baisser le poignet", "Lower to sleep" },
+    { "Éteint l'écran", "Turns the screen off" },
+    { "Retourner la montre l'éteint aussi, et coupe le minuteur ou un appel qui vibre.", "Turning the watch face down also works, and silences the timer or a buzzing call." },
+    { "Activité", "Activity" },
+    { "Marche, course, vélo…", "Walk, run, bike…" },
+    { "TEST DES GESTES", "GESTURE TEST" },
+    { "Poignet tourné : %lu\nRéveil : %lu\nCoup d'œil : %lu\nPrise : %lu  Bascule : %lu\n"
+      "Signaux : %lu\nX %d  Y %d  Z %d\nActif %d  Erreur %d  Bus %lu\n"
+      "Éteint : %lu signaux, %lu gestes\nAllumé %lu, refusé %lu",
+      "Wrist tilt: %lu\nWake: %lu\nGlance: %lu\nPick up: %lu  Tilt: %lu\n"
+      "Signals: %lu\nX %d  Y %d  Z %d\nActive %d  Error %d  Bus %lu\n"
+      "Off: %lu signals, %lu gestures\nWoken %lu, refused %lu" },
+    { "Active d'abord « Lever le poignet » en haut de la page.", "First turn on \"Raise to wake\" at the top of the page." },
+    { "ACTIVITÉ DU JOUR", "ACTIVITY TODAY" },
+    { "Marche", "Walk" },
+    { "Course", "Run" },
+    { "Vélo", "Bike" },
+    { "Véhicule", "Vehicle" },
     { "Gagné %d/%d ! +1 trèfle", "Won %d/%d! +1 clover" },
     { "Perdu… %d/%d", "Lost… %d/%d" },
     { "Chut, il dort…", "Shh, it's asleep…" },

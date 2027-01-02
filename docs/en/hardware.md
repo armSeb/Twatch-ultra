@@ -83,10 +83,12 @@ uploaded into its RAM at boot (about 1 s), then the step counter and the wrist-t
 run inside it. Its step counter cannot be reset without restarting that firmware, so the
 watch keeps the value at its last software reset and subtracts it.
 
-The chip is turned 180° about Z (LilyGoLib's `TOP_LAYER_BOTTOM_RIGHT_CORNER`): the orientation
-matrix given to the accelerometer and gyroscope is `{ -1, 0, 0,  0, -1, 0,  0, 0, 1 }`. Bosch's
-wrist gesture relies on that frame (Z positive with the screen facing up); 0.2.6 tried a 180°
-turn about Y instead, which broke it. The flight game's pitch sign is set in the app.
+The chip's axes already match what Bosch expects (X towards 3 o'clock, Y towards 12 o'clock, Z
+towards the eye), so the orientation matrix given to the accelerometer and gyroscope is the identity.
+LilyGoLib applies a 180° turn about Z (`TOP_LAYER_BOTTOM_RIGHT_CORNER`), kept until 0.16.3: X and Y
+were reversed. `motion_accel_read()` gives apps the former frame (X towards 9 o'clock, Y towards 6).
+The sign of Z is not assumed: the watch learns it from touches on the screen (`face_learn()`).
+The I2C bus runs at 1 MHz while the firmware loads, then goes back to 400 kHz.
 
 ## Pitfalls
 

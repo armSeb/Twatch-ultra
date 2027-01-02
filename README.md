@@ -75,9 +75,10 @@ corners)*
   [guide](docs/en/demo.md).
 - **Soar**, a full-screen flying game over an invented Irish landscape: tilt your wrist to fly
   through gold rings — [guide](docs/en/flight.md).
-- **Raise to wake** and **step counter**, both running inside the BHI260AP smart sensor
-  (Bosch firmware loaded at boot): the ESP32 does nothing while you walk. With both off, the
-  sensor's power rail is cut.
+- **Raise to wake**, **step counter** and **activity** (walk, run, bike, vehicle), computed inside
+  the BHI260AP smart sensor (Bosch firmware uploaded at boot): the ESP32 does nothing while you
+  walk. With everything off, the sensor's rail is cut. **Lowering your wrist** or turning the
+  watch face down turns the screen off.
 - **Notifications never pull you out of an app or menu**: they slide in as a banner on top.
 - **Control center**, pulled down from the top of the screen **from any app or menu**:
   Bluetooth, Wi-Fi, **Do not disturb**, **Silent**, torch, now playing, **MeshCore** (with the
@@ -128,6 +129,7 @@ corners)*
 | Anywhere else | swipe → or « ‹ » | Back to where you came from |
 | Screen off | double tap | Wake up |
 | Screen off | raise / turn the wrist | Wake up, if *Raise to wake* is on |
+| Screen on | lower your wrist, turn the watch face down | Screen off; face down also silences the timer or a buzzing call |
 | Button, screen off | short press | Wake up |
 | Button, not on the face | short press | Back to the watch face (in WebRX or Radio while listening: screen off, listening continues) |
 | Button, on the face | short press | Screen off |

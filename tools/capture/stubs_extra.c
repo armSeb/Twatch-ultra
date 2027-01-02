@@ -60,3 +60,5 @@ const char *ota_password(void){ return "48203917"; }
 const char *ota_other_version(void){ return "0.14.2"; }
 const char *ota_gh_latest(void){ return "0.16.0"; }
 const char *ota_gh_error(void){ return ""; }
+#include "motion.h"
+bool motion_test_read(motion_test_t *t){ *t=(motion_test_t){ .det={4,3,2,1,5}, .irq=15, .ok=6, .refused=1, .off_irq=9, .off_det=7, .x=-35, .y=120, .z=985, .armed=true }; return true; }

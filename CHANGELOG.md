@@ -2,6 +2,41 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.16.4 — 2027-01-02
+
+- Raise to wake: the sensor's X and Y axes were reversed for Bosch's gesture detectors (LilyGoLib's
+  180° turn), so the gesture was looked for the wrong way round. Apps keep the same axes as before.
+
+## 0.16.3 — 2027-01-02
+
+- Motion sensor: the I2C bus goes back to 400 kHz once the sensor's firmware is loaded, as LilyGoLib
+  does. It stayed at 1 MHz, and the error register read random values on the watch.
+- The wrist detector is checked, and armed again if needed, each time the screen turns off.
+- Gesture test: counts what arrives with the screen off, and bus errors.
+
+## 0.16.2 — 2027-01-02
+
+- Raise to wake: two more of the sensor's gesture detectors (wake, glance) can light the screen, each
+  confirmed by the watch's position. All are re-armed whenever the accelerometer setting changes.
+- Settings > Motion: gesture test, with a live count for each detector.
+- Sensor events without a handler no longer reach the previous event's handler.
+
+## 0.16.1 — 2027-01-02
+
+- Raise to wake: 0.16.0 assumed which way the sensor's Z axis points and could refuse every
+  gesture. The watch now learns it from touches on the screen, and ignores the direction until then.
+  The sensor's gesture detector is also re-armed after each gesture, as before 0.16.0.
+
+## 0.16.0 — 2027-01-02
+
+- Raise to wake: the watch follows the arm until it settles instead of checking twice at fixed
+  times, so it lights up sooner and forgives slow gestures.
+  *High* sensitivity adds the sensor's second gesture detector.
+- Lower to sleep: lowering your wrist, or turning the watch face down, turns the screen off. Face
+  down also silences the timer or the call screen. New setting in *Motion*.
+- Steps app: time spent walking, running, cycling and in a vehicle today, recognised inside the
+  sensor and delivered in batches. New *Activity* setting, off in Night mode.
+
 ## 0.15.5 — 2026-12-28
 
 - Talkie: microphone reads wait 100 ms as intended (the driver takes milliseconds, not ticks).
