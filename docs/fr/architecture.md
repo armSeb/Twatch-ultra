@@ -237,15 +237,25 @@ un mode ne réécrit donc aucun réglage, et tout revient en le quittant. Les pa
 Le BHI260AP est un concentrateur de capteurs programmable. Quand *Lever le poignet* ou le
 *Compteur de pas* est activé, `motion_init()` (appelé par `power_init()`) allume ALDO4,
 charge le firmware Bosch (`components/bhy2/`, BSD-3-Clause) dans sa RAM (environ 1 s) et
-active les capteurs virtuels utiles : compteur de pas et geste du poignet. Les deux
+active les capteurs virtuels utiles : compteur de pas, activité et gestes du poignet. Les deux
 désactivés : le rail est coupé et le capteur ne consomme rien.
 
 - **Lever le poignet** : le geste arrive par la ligne d'interruption (GPIO8, active haute,
   aussi source de réveil du light sleep) sous forme d'`EV_MOTION` ; la tâche app lit la FIFO
-  et, écran éteint, l'allume. `motion_wrist_confirm()` vérifie ensuite la position de la
-  montre selon la sensibilité : moyenne = gravité surtout sur Z (écran vers le haut) sur
-  deux mesures à 250 ms d'écart avec peu de mouvement ; basse = plus stricte, et une montre
-  posée à plat est refusée ; haute = le geste Bosch seul.
+  et, écran éteint, l'allume. `motion_wrist_confirm()` suit d'abord l'accéléromètre à 50 Hz
+  jusqu'à ce que le bras se pose, écran vers le haut et montre stable : moyenne = 0,1 s à moins
+  de ~54° de l'horizontale ; basse = 0,24 s à moins de ~44° ; sinon refus après 0,7 à 0,8 s.
+  Haute = le geste Bosch seul, plus son capteur « geste de réveil » (confirmé comme en moyenne,
+  ~0,26 mA d'après la datasheet), mis en pause après 8 refus d'affilée.
+- **Baisser le poignet** : écran allumé, l'app lit l'accéléromètre (25 Hz) toutes les 150 ms. Une
+  fois la montre regardée, un bras baissé 0,6 s éteint l'écran ; retournée 0,3 s, aussi, et cela
+  coupe le minuteur ou l'écran d'appel. Jamais pour une app qui garde l'écran allumé, pendant la
+  voix ou un enregistrement, ni dans les 3 s après un toucher. Rallumée au bouton dans les 6 s :
+  le geste est ignoré jusqu'au prochain allumage.
+- **Activité** : durées de marche, course, vélo et véhicule reconnues par le capteur (~0,1 mA
+  d'après la datasheet). Il garde ses événements horodatés et les livre par lots (10 min au
+  plus), sans réveiller l'ESP32 à chaque changement. Coupée en mode Nuit. Les seuils sont dans
+  `motion_logic.c`, testé sur PC.
 - **Coup d'œil** (`display_set_glance()`) : l'écran s'allume à la luminosité du coup d'œil
   sans le verrou `CPU_FREQ_MAX` et s'éteint après la durée du coup d'œil ; un toucher ou le
   bouton en font un réveil normal.

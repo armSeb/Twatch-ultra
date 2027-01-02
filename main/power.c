@@ -354,6 +354,7 @@ uint32_t power_handle_irq(void)
 /* ------------------------------------------------------------------ */
 /* Vibreur : petit lecteur de motif sur esp_timer                       */
 /* ------------------------------------------------------------------ */
+const uint16_t VIB_NONE[]  = { 0 };                        /* arrête le motif en cours */
 const uint16_t VIB_SHORT[] = { 40, 0 };
 const uint16_t VIB_NOTIF[] = { 90, 110, 90, 0 };
 const uint16_t VIB_CALL[]  = { 450, 300, 450, 300, 450, 0 };

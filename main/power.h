@@ -79,4 +79,5 @@ void power_vibrate(const uint16_t *pattern);
 extern const uint16_t VIB_NOTIF[];
 extern const uint16_t VIB_CALL[];
 extern const uint16_t VIB_MESH[];   /* MeshCore : bref, bref, long (mc_alert.c) */
+extern const uint16_t VIB_NONE[];   /* arrête la vibration en cours */
 extern const uint16_t VIB_SHORT[];

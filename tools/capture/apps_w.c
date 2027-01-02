@@ -66,6 +66,7 @@ void sim_sdr(int view, int ch, int mark)
 #elif defined(W_STEPS)
 #include "motion.h"
 bool motion_steps_on(void) { return true; }
+bool motion_activity_today(uint32_t s[MACT_N]) { s[0] = 68 * 60; s[1] = 24 * 60; s[2] = 0; s[3] = 35 * 60; return true; }
 uint32_t motion_steps_today(void) { return 8421; }
 void motion_history(uint32_t h[MOTION_HIST_DAYS]) { static const uint32_t H[7] = { 6240, 10380, 7415, 4980, 9120, 12650, 5870 }; memcpy(h, H, sizeof H); }
 #include "app_steps.c"

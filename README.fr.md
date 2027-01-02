@@ -83,9 +83,9 @@ arrondis de la dalle)*
   [guide](docs/fr/demo.md).
 - **Envol**, un jeu de vol plein écran au-dessus d'un paysage irlandais inventé : on penche le
   poignet pour traverser des anneaux d'or — [guide](docs/fr/flight.md).
-- **Lever le poignet** et **compteur de pas**, exécutés dans le capteur intelligent BHI260AP
-  (firmware Bosch chargé au démarrage) : l'ESP32 ne fait rien pendant que vous marchez. Les
-  deux désactivés, le rail du capteur est coupé.
+- **Lever le poignet**, **compteur de pas** et **activité** (marche, course, vélo, véhicule), calculés dans le capteur intelligent BHI260AP
+  (firmware Bosch chargé au démarrage) : l'ESP32 ne fait rien pendant que vous marchez. Tout
+  désactivé, le rail du capteur est coupé. **Baisser le poignet** ou retourner la montre éteint l'écran.
 - **Les notifications ne vous sortent jamais d'une app ou d'un menu** : elles arrivent en
   bandeau par-dessus.
 - **Centre de contrôle**, tiré du haut de l'écran **depuis n'importe quelle app ou menu** :
@@ -139,6 +139,7 @@ arrondis de la dalle)*
 | Ailleurs | glisser → ou « ‹ » | Retour d'où l'on vient |
 | Écran éteint | double tape | Réveil |
 | Écran éteint | lever / tourner le poignet | Réveil, si *Lever le poignet* est activé |
+| Écran allumé | baisser le poignet, retourner la montre | Éteint l'écran ; retournée, coupe aussi le minuteur ou un appel qui vibre |
 | Bouton, écran éteint | appui court | Réveil |
 | Bouton, hors du cadran | appui court | Retour au cadran (dans WebRX ou Radio en écoute : écran éteint, l'écoute continue) |
 | Bouton, sur le cadran | appui court | Écran éteint |

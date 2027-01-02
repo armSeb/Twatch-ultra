@@ -211,6 +211,8 @@ static bool on_event(int code)
 
 static bool busy(void) { return s_run || s_done; }
 
+bool app_timer_ringing(void) { return s_done && s_buzz > 0 && s_buzz < BUZZ_MAX; }
+
 const app_t app_timer = {
     .name = "Minuteur",
     .icon = SYM_HOURGLASS,

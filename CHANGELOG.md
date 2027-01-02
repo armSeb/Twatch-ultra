@@ -2,6 +2,16 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.16.0 — 2027-01-02
+
+- Raise to wake: the watch follows the arm until it settles instead of checking twice at fixed
+  times, so it lights up sooner and forgives slow gestures. A watch held face down no longer counts.
+  *High* sensitivity adds the sensor's second gesture detector.
+- Lower to sleep: lowering your wrist, or turning the watch face down, turns the screen off. Face
+  down also silences the timer or the call screen. New setting in *Motion*.
+- Steps app: time spent walking, running, cycling and in a vehicle today, recognised inside the
+  sensor and delivered in batches. New *Activity* setting, off in Night mode.
+
 ## 0.15.5 — 2026-12-28
 
 - Talkie: microphone reads wait 100 ms as intended (the driver takes milliseconds, not ticks).
