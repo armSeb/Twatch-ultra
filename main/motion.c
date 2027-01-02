@@ -415,12 +415,11 @@ static bool boot(void)
     uint8_t clr = BHY2_CHIP_CTRL_CLR_ERR_REG;
     bhy2_set_regs(BHY2_REG_CHIP_CTRL, &clr, 1, &s_dev);
     bhy2_update_virtual_sensor_list(&s_dev);
-    /* Ultra : puce tournée de 180° autour de Z (LilyGoLib,
-     * TOP_LAYER_BOTTOM_RIGHT_CORNER). Le geste de poignet de Bosch dépend de
-     * ce repère (Z positif écran vers le haut) : la variante « 180° autour
-     * de Y » de la 0.2.6 l'a cassé. Le sens haut/bas du jeu de vol se règle
-     * dans l'app, pas ici. */
-    struct bhy2_orient_matrix m = { .c = { -1, 0, 0, 0, -1, 0, 0, 0, 1 } };
+    /* Repère de Bosch (Android) : X vers 3 h, Y vers 12 h, Z vers l'œil. Les axes
+     * de la puce y sont déjà. La rotation de 180° autour de Z de LilyGoLib
+     * inversait X et Y : montre lue, 12 h relevé, Y valait -520 à -720 (sur la
+     * montre, 0.16.2), et le geste se déclenchait dans le mauvais sens. */
+    struct bhy2_orient_matrix m = { .c = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } };
     bhy2_set_orientation_matrix(BHY2_PHYS_SENSOR_ID_ACCELEROMETER, m, &s_dev);
     bhy2_set_orientation_matrix(BHY2_PHYS_SENSOR_ID_GYROSCOPE, m, &s_dev);
 
@@ -692,8 +691,8 @@ bool motion_accel_read(int16_t *x, int16_t *y, int16_t *z)
     if (!s_raw || !s_booted) return false;
     fifo_poll();
     if (!s_acc_new) return false;
-    *x = s_acc.x / 4;
-    *y = s_acc.y / 4;
+    *x = -s_acc.x / 4;                          /* repère des apps : X vers 9 h, Y vers 6 h */
+    *y = -s_acc.y / 4;
     *z = s_acc.z / 4;
     return true;
 }

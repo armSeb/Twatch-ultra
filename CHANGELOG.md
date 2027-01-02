@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow `PROJECT_VER` in `CMakeLists.txt`.
 
+## 0.16.4 — 2027-01-02
+
+- Raise to wake: the sensor's X and Y axes were reversed for Bosch's gesture detectors (LilyGoLib's
+  180° turn), so the gesture was looked for the wrong way round. Apps keep the same axes as before.
+
 ## 0.16.3 — 2027-01-02
 
 - Motion sensor: the I2C bus goes back to 400 kHz once the sensor's firmware is loaded, as LilyGoLib
